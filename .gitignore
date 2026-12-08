@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+frontend/dist/
+
+# local environment (never commit secrets)
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# local demo database (embedded PGlite)
+.local-pgdata/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+supabase/signing_keys.json
+
+# OS / editor
+.DS_Store
+*.log
+.local-pgdata.damaged-*/

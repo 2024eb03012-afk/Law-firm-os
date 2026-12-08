@@ -1,0 +1,280 @@
+{
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "tsx server/index.ts"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@types/express": "^5.0.0",
+    "express": "^5.3.0",
+    "supabase": "3.5.0",
+    "tsx": "^4.23.15",
+    "vitest": "4.1.9"
+  },
+  "retool": {
+    "app": {
+      "uuid": "255b2190-f2e7-11f1-8398-a3de6bf60da4",
+      "name": null,
+      "resourceReferencesByFile": {
+        "/backend/ai/chatAssistant.ts": [
+          {
+            "name": "f5a439f0-c275-4ba7-80f8-187358637b02",
+            "displayName": "OpenAI",
+            "type": "openAIProvider"
+          },
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/ai/generateDraft.ts": [
+          {
+            "name": "f5a439f0-c275-4ba7-80f8-187358637b02",
+            "displayName": "OpenAI",
+            "type": "openAIProvider"
+          },
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/ai/generateResearch.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/ai/runCaseAnalysis.ts": [
+          {
+            "name": "f5a439f0-c275-4ba7-80f8-187358637b02",
+            "displayName": "OpenAI",
+            "type": "openAIProvider"
+          },
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/analytics/getAnalytics.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/approvals/listApprovals.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/approvals/resolveApproval.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/caseEvents/createCaseEvent.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/cases/createCase.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/cases/deleteCase.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/cases/getCaseDetail.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/cases/listCases.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/cases/updateCase.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/comms/createCommunication.ts": [
+          {
+            "name": "f5a439f0-c275-4ba7-80f8-187358637b02",
+            "displayName": "OpenAI",
+            "type": "openAIProvider"
+          },
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/comms/listCommunications.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/documents/createDocument.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/documents/listDocuments.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/documents/updateDocument.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/drafts/listDrafts.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/drafts/saveDraft.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/integrations/listIntegrations.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/integrations/updateIntegration.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/overview/getOverview.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/research/listResearch.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/settings/listUsers.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/setup/ddl.ts": [],
+        "/backend/setup/demoData.ts": [],
+        "/backend/setup/seedDatabase.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/shared/caseContext.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/shared/rbac.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/tasks/createTask.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/tasks/updateTask.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/user.d.ts": [],
+        "/backend/workflows/listWorkflows.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/workflows/runWorkflow.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ],
+        "/backend/workflows/updateWorkflowExecution.ts": [
+          {
+            "name": "768d40f5-d7d1-4892-afd0-a7c17adf6b37",
+            "displayName": "retool_db",
+            "type": "retoolDb"
+          }
+        ]
+      }
+    }
+  }
+}
