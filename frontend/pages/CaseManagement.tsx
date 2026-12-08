@@ -37,7 +37,7 @@ export default function CaseManagement() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
-  const [status, setStatus] = useState('all')
+  const [status, setStatus] = useState(searchParams.get('status') || 'all')
   const [priority, setPriority] = useState('all')
   const [caseType, setCaseType] = useState('all')
   const cases = useListCases({ cachePolicy: 'stale-while-revalidate' })

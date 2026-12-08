@@ -1,7 +1,7 @@
 // Executive Overview dashboard — all figures come from the demo database.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Plus, FilePlus2, ScanSearch, FileText, Play, FolderOpen, FolderPlus, Files, ShieldCheck, CalendarClock, CircleCheck, MoreHorizontal, Mail, Search, MessageSquareText, FilePen, ClipboardCheck } from 'lucide-react'
+import { ArrowRight, Plus, FilePlus2, ScanSearch, FileText, Play, FolderOpen, FolderPlus, Files, ShieldCheck, CalendarClock, CircleCheck, MoreHorizontal, ChevronDown, Mail, Search, MessageSquareText, FilePen, ClipboardCheck } from 'lucide-react'
 import { ScalesMark } from '../components/KnightMark'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../lib/shadcn/card'
@@ -16,14 +16,14 @@ import { useListCases } from '../hooks/backend/cases'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import type { CaseListResult, CaseListRow, OverviewData } from '../lib/api-types'
 import {
-  PageHeader, StatStrip, StatusBadge, ReviewMark, caseStatusTone, LoadingBlock, ErrorBlock, DemoNotice, EmptyState,
+  StatStrip, StatusBadge, ReviewMark, caseStatusTone, LoadingBlock, ErrorBlock, EmptyState,
   Colonnade, FilterPills, IconTile,
 } from '../components/ui-bits'
 import { CASE_STATUS_LABELS, PRIORITY_LABELS, AI_RUN_TYPE_LABELS, formatDate, formatDateTime, parseDay, relativeDays, titleize } from '../lib/domain'
 import { cn } from '../lib/shadcn/utils'
 
 const DOCKET_DAYS = 14
-const VOLUME_MONTHS = 6
+const VOLUME_PERIODS = [3, 6, 12]
 
 const RUN_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   case_analysis: ScanSearch,
@@ -67,14 +67,15 @@ export default function Overview() {
   const caseRows = (caseResult?.rows ?? []) as CaseListRow[]
   const sampled = caseResult ? caseResult.total > caseRows.length : false
 
+  const [volumeMonths, setVolumeMonths] = useState(6)
   const today = new Date()
   const todayLabel = today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
   const hour = today.getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 
   const volume = useMemo(() => {
-    const months = Array.from({ length: VOLUME_MONTHS }, (_, i) => {
-      const d = new Date(today.getFullYear(), today.getMonth() - (VOLUME_MONTHS - 1 - i), 1)
+    const months = Array.from({ length: volumeMonths }, (_, i) => {
+      const d = new Date(today.getFullYear(), today.getMonth() - (volumeMonths - 1 - i), 1)
       return { key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString('en-US', { month: 'short' }), count: 0 }
     })
     for (const c of caseRows) {
@@ -85,7 +86,7 @@ export default function Overview() {
     }
     return months
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [caseRows])
+  }, [caseRows, volumeMonths])
   const volumeTotal = volume.reduce((s, m) => s + m.count, 0)
 
   const statusShare = useMemo(() => {
@@ -108,57 +109,38 @@ export default function Overview() {
 
   return (
     <div>
-      <PageHeader
-        title="Overview"
-        subtitle="Matters, documents and AI work across the firm, computed live from the workspace demo database."
-      />
-
       {error ? <ErrorBlock message={error} /> : null}
-
-      {/* Welcome */}
-      <Card className="relative mb-6 overflow-hidden">
-        <Colonnade className="-bottom-2 right-0 hidden h-[190px] sm:block w-[min(560px,52%)] opacity-90" />
-        <div className="relative p-6 md:p-8 md:pr-[30%]">
-          <div className="text-[13px] text-muted-foreground">{todayLabel}</div>
-          <h2 className="knight-title mt-2 text-[26px] leading-8 text-foreground">
-            {greeting}, {user.firstName}
-          </h2>
-          <p className="mt-2 max-w-xl text-[14px] leading-[22px] text-body-foreground">
-            {typed
-              ? `${typed.kpis.pendingApprovals} ${typed.kpis.pendingApprovals === 1 ? 'item is' : 'items are'} awaiting attorney review and ${typed.deadlines.length} ${typed.deadlines.length === 1 ? 'deadline is' : 'deadlines are'} open across active matters.`
-              : 'Loading the firm’s current position…'}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Button onClick={() => navigate('/cases?create=1')}>
-              <Plus /> New case
-            </Button>
-            <Button variant="outline" onClick={() => navigate('/workflows')}>
-              <Play /> Start a workflow
-            </Button>
-            <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
-            {[
-              { label: 'Upload documents', icon: FilePlus2, to: '/documents?upload=1' },
-              { label: 'Analyze a case', icon: ScanSearch, to: '/ai-case-intelligence' },
-              { label: 'Generate a document', icon: FileText, to: '/document-generation' },
-            ].map((a) => (
-              <Button key={a.label} variant="ghost" size="sm" className="h-9 font-normal" onClick={() => navigate(a.to)}>
-                <a.icon className="text-muted-foreground" /> {a.label}
-              </Button>
-            ))}
+      <section className="firm-briefing" aria-labelledby="overview-title">
+        <Colonnade className="briefing-art" />
+        <div className="relative">
+          <p className="briefing-date">{todayLabel}</p>
+          <h1 id="overview-title" className="knight-title mt-3 text-[clamp(2rem,3.4vw,3.2rem)] leading-[1.1]">{greeting}, {user.firstName}</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-6 text-[#e1ede9]">{typed
+            ? <><Link className="briefing-link" to="/approvals">{typed.kpis.pendingApprovals} pending approvals</Link> and <a className="briefing-link" href="#deadlines">{typed.deadlines.length} open deadlines</a> across active matters.</>
+            : 'Loading your workspace summary…'}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button asChild className="border-0 bg-[#f1e8cf] text-[#243d38] hover:bg-white"><Link to="/cases?create=1"><Plus />New case</Link></Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white">Quick actions <ChevronDown /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {[{ label: 'Upload documents', icon: FilePlus2, to: '/documents?upload=1' },
+                  { label: 'Analyze a case', icon: ScanSearch, to: '/ai-case-intelligence' },
+                  { label: 'Generate a document', icon: FileText, to: '/document-generation' },
+                  { label: 'Start a workflow', icon: Play, to: '/workflows' }].map(a => <DropdownMenuItem key={a.to} onSelect={() => navigate(a.to)}><a.icon />{a.label}</DropdownMenuItem>)}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
-      </Card>
-
-      <DemoNotice>No real client records, communications or filings are involved.</DemoNotice>
+      </section>
 
       {/* Figures */}
       {loading && !typed ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <div className="grid gap-4 overview-metrics">
           {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[104px] rounded-xl bg-secondary" />)}
         </div>
       ) : typed ? (
         <StatStrip
-          className="sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+          className="overview-metrics"
           items={[
             { label: 'Active cases', value: typed.kpis.activeCases, hint: `of ${typed.kpis.totalCases} in workspace`, icon: <FolderOpen /> },
             { label: 'New this month', value: typed.kpis.newCasesThisMonth, hint: 'Opened at intake', icon: <FolderPlus /> },
@@ -175,11 +157,11 @@ export default function Overview() {
         <Card className="flex min-w-0 flex-col lg:col-span-8">
           <SectionHeader
             title="Case volume"
-            subtitle={`New matters by intake month, last ${VOLUME_MONTHS} months${sampled ? ' · most recent 50 cases' : ''}`}
-            action={<span className="font-display text-[22px] font-semibold tabular-nums text-foreground">{volumeTotal}</span>}
+            subtitle={`${volumeTotal} new matters in the last ${volumeMonths} months${sampled ? ' · most recent 50 cases' : ''}`}
+            action={<select aria-label="Case volume period" className="rounded-md border border-input bg-card px-2 py-1.5 text-xs" value={volumeMonths} onChange={event => setVolumeMonths(Number(event.target.value))}>{VOLUME_PERIODS.map(months => <option key={months} value={months}>{months} months</option>)}</select>}
           />
           {!caseResult ? <LoadingBlock rows={4} /> : (
-            <div className="min-h-[260px] flex-1 px-3 pb-4">
+            <div className="h-[250px] px-3 pb-4">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={volume} margin={{ top: 8, right: 12, bottom: 0, left: -12 }} barCategoryGap="28%">
                   <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="0" />
@@ -188,7 +170,7 @@ export default function Overview() {
                   <Tooltip cursor={{ fill: 'hsl(var(--secondary))' }} contentStyle={TOOLTIP_STYLE} formatter={(v) => [`${v} new`, 'Cases']} />
                   <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={48}>
                     {volume.map((m, i) => (
-                      <Cell key={m.key} fill={i === volume.length - 1 ? 'hsl(var(--chart-1))' : 'hsl(var(--chart-4))'} />
+                      <Cell key={m.key} fill={i === volume.length - 1 ? 'hsl(var(--chart-1))' : 'hsl(var(--chart-1) / .55)'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -219,12 +201,12 @@ export default function Overview() {
               </div>
               <ul className="mt-4 space-y-2">
                 {statusShare.map((s) => (
-                  <li key={s.status} className="flex items-center gap-3 text-[13px]">
+                  <li key={s.status}><Link to={`/cases?status=${encodeURIComponent(s.status)}`} className="flex items-center gap-3 rounded px-1 py-0.5 text-[13px] hover:bg-secondary focus-visible:outline-primary">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: s.color }} aria-hidden />
                     <span className="min-w-0 flex-1 truncate text-body-foreground">{s.label}</span>
                     <span className="tabular-nums text-foreground">{s.count}</span>
                     <span className="w-10 text-right tabular-nums text-muted-foreground">{Math.round((s.count / caseRows.length) * 100)}%</span>
-                  </li>
+                  </Link></li>
                 ))}
               </ul>
             </div>
@@ -334,7 +316,7 @@ export default function Overview() {
         </Card>
 
         {/* Upcoming deadlines, with the docket strip */}
-        <Card className="min-w-0 lg:col-span-8">
+        <Card id="deadlines" style={{ scrollMarginTop: 80 }} className="min-w-0 lg:col-span-8">
           <SectionHeader
             title="Upcoming deadlines"
             action={<span className="text-xs text-muted-foreground">Next {DOCKET_DAYS} days</span>}
@@ -410,9 +392,9 @@ export default function Overview() {
 
 function SectionHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
   return (
-    <div className="flex min-h-[64px] items-center justify-between gap-4 px-5 py-4">
+    <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-4 px-5 py-4">
       <div className="min-w-0">
-        <h2 className="knight-title text-[17px] leading-6 text-foreground">{title}</h2>
+        <h2 className="knight-title text-xl leading-7 text-foreground">{title}</h2>
         {subtitle ? <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p> : null}
       </div>
       {action}
@@ -421,7 +403,7 @@ function SectionHeader({ title, subtitle, action }: { title: string; subtitle?: 
 }
 
 function Th({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <TableHead className={cn('h-9 text-xs font-normal text-muted-foreground', className)}>{children}</TableHead>
+  return <TableHead className={cn('h-10 text-sm font-semibold text-body-foreground', className)}>{children}</TableHead>
 }
 
 function PriorityLabel({ priority }: { priority: string }) {

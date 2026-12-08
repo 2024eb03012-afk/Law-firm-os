@@ -76,7 +76,7 @@ export function DataTable<T>({ columns, data, searchPlaceholder, pageSize = 8, e
                   <TableHead key={header.id} className="whitespace-nowrap">
                     {header.isPlaceholder ? null : header.column.getCanSort() ? (
                       <button
-                        className="group flex items-center gap-1 text-[13px] font-normal text-muted-foreground transition-colors duration-150 hover:text-foreground"
+                        className="group flex items-center gap-1 text-sm font-semibold text-body-foreground transition-colors duration-150 hover:text-foreground"
                         onClick={header.column.getToggleSortingHandler()}
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}

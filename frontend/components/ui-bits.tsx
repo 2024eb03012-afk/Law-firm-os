@@ -165,11 +165,11 @@ export function Stat({ label, value, hint, emphasis = false, icon }: StatItem) {
     <div className="flex h-full items-start gap-4">
       {icon ? <IconTile>{icon}</IconTile> : null}
       <div className="flex min-w-0 flex-col">
-        <span className="text-[13px] text-muted-foreground">{sentenceCase(label)}</span>
-        <span className={cn('mt-2 font-display text-[30px] font-semibold leading-none tracking-[-0.01em] tabular-nums', emphasis ? 'text-gold-ink' : 'text-foreground')}>
+        <span className="text-sm font-semibold text-body-foreground">{sentenceCase(label)}</span>
+        <span className={cn('mt-2 font-display text-[30px] font-bold leading-none tracking-[-0.01em] tabular-nums', emphasis ? 'text-gold-ink' : 'text-foreground')}>
           {value}
         </span>
-        {hint ? <span className="mt-2 text-xs leading-4 text-muted-foreground">{hint}</span> : null}
+        {hint ? <span className="mt-2 text-[13px] leading-[1.2rem] text-muted-foreground">{hint}</span> : null}
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 // App shell: dark rail on the left, ivory top bar, and the content workspace.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, FolderKanban, ScanSearch, TerminalSquare, FileSearch, BookOpenText, FileText, MessagesSquare, Workflow, ShieldCheck, BarChart3, Plug, Settings as SettingsIcon, UsersRound, Bell, Search, Menu, X, LogOut, ChevronDown, Landmark } from 'lucide-react'
+import { LayoutDashboard, FolderKanban, ScanSearch, TerminalSquare, FileSearch, BookOpenText, FileText, MessagesSquare, Workflow, ShieldCheck, BarChart3, Plug, Settings as SettingsIcon, UsersRound, Bell, Menu, X, LogOut, ChevronDown, Landmark } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '../lib/shadcn/avatar'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -9,6 +9,7 @@ import {
 import { useGetOverview } from '../hooks/backend/overview'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuth } from '../auth/AuthProvider'
+import { WorkspaceSearch } from './WorkspaceSearch'
 import { Seal } from './KnightMark'
 import { ORG_ROLE_LABELS } from '../lib/roles'
 import { useRetoolAccountAuth } from '../hooks/useRetoolAccountAuth'
@@ -19,13 +20,14 @@ type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; adminO
 
 const NAV_GROUPS: { label?: string; divider?: boolean; items: NavItem[] }[] = [
   {
+    label: 'Workspace',
     items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard },
       { to: '/cases', label: 'Case Management', icon: FolderKanban },
     ],
   },
   {
-    label: 'AI Work',
+    label: 'Practice tools',
     items: [
       { to: '/ai-case-intelligence', label: 'AI Case Intelligence', icon: ScanSearch },
       { to: '/ai-command-center', label: 'AI Command Center', icon: TerminalSquare },
@@ -39,6 +41,7 @@ const NAV_GROUPS: { label?: string; divider?: boolean; items: NavItem[] }[] = [
   },
   {
     divider: true,
+    label: 'Administration',
     items: [
       { to: '/analytics', label: 'Analytics', icon: BarChart3 },
       { to: '/integrations', label: 'Integrations', icon: Plug },
@@ -48,18 +51,15 @@ const NAV_GROUPS: { label?: string; divider?: boolean; items: NavItem[] }[] = [
   },
 ]
 
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const searchRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const location = useLocation()
   const { user, isDemo } = useCurrentUser()
   const auth = useAuth()
   const orgName = auth.activeOrganization?.name ?? 'Knight Law Group'
-  const roleLabel = isDemo ? 'Workspace Demo Access' : auth.activeMembership ? ORG_ROLE_LABELS[auth.activeMembership.role] : 'No workspace access'
+  const roleLabel = isDemo ? 'Demo workspace' : auth.activeMembership ? ORG_ROLE_LABELS[auth.activeMembership.role] : 'No workspace access'
   // Demo mode keeps every item visible; signed in, admin pages need an admin role.
   const showAdmin = auth.status === 'disabled' || auth.isOrgAdmin
   const { logout } = useRetoolAccountAuth()
@@ -70,29 +70,10 @@ export default function AppLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // ⌘K / Ctrl+K focuses the case search from anywhere.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchRef.current?.focus()
-        searchRef.current?.select()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
   const pendingApprovals = (overview.data as OverviewData | null)?.kpis?.pendingApprovals ?? 0
 
   const displayName = user?.fullName || user?.email || 'Demo User'
   const initials = displayName.split(/[\s@.]+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase()
-
-  const submitSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    navigate(query.trim() ? `/cases?search=${encodeURIComponent(query.trim())}` : '/cases')
-    searchRef.current?.blur()
-  }
 
   return (
     <div className="knight-shell min-h-screen text-foreground">
@@ -117,7 +98,7 @@ export default function AppLayout() {
         <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2">
           {NAV_GROUPS.map((group, gi) => (
             <div key={gi} className={cn(gi > 0 && 'mt-6', group.divider && 'border-t border-rail-border pt-5')}>
-              {group.label ? <div className="mb-2 px-3 text-xs text-rail-muted">{group.label}</div> : null}
+              {group.label ? <div className="mb-2 px-3 text-xs font-bold uppercase tracking-[.08em] text-rail-muted">{group.label}</div> : null}
               <div className="space-y-0.5">
                 {group.items.filter((item) => !item.adminOnly || showAdmin).map((item) => (
                   <NavLink
@@ -127,16 +108,16 @@ export default function AppLayout() {
                     onClick={() => setSidebarOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
+                        'flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
                         isActive
-                          ? 'bg-gold/[0.16] font-medium text-[#f3e6cc] shadow-[inset_0_0_0_1px_hsl(var(--gold)/0.22)]'
-                          : 'text-rail-foreground/80 hover:bg-white/[0.05] hover:text-rail-foreground',
+                          ? 'bg-[#31574f] font-bold text-white shadow-[inset_3px_0_0_#7bbeb1]'
+                          : 'font-medium text-rail-foreground hover:bg-white/[0.05] hover:text-rail-foreground',
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        <item.icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-gold' : 'text-rail-muted')} strokeWidth={1.5} />
+                        <item.icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-[#a7d8cd]' : 'text-rail-muted')} strokeWidth={1.5} />
                         <span className="truncate">{item.label}</span>
                         {item.to === '/approvals' && pendingApprovals > 0 ? (
                           <span
@@ -161,10 +142,10 @@ export default function AppLayout() {
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gold/[0.14] text-gold">
                 <Landmark className="h-4 w-4" strokeWidth={1.5} />
               </span>
-              <div className="font-display text-[14px] font-semibold text-rail-foreground">Enterprise Legal AI</div>
+              <div className="font-display text-[14px] font-semibold text-rail-foreground">Workspace information</div>
             </div>
             <p className="mt-2.5 text-xs leading-[18px] text-rail-muted">
-              Demo environment. All data is fictional; AI output requires attorney review.
+              {isDemo ? 'Demo workspace with fictional records. ' : ''}AI output requires attorney review.
             </p>
           </div>
         </div>
@@ -172,27 +153,18 @@ export default function AppLayout() {
 
       {/* Main column */}
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-[72px] items-center gap-4 border-b border-border bg-background px-4 md:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-card px-4 md:px-8">
           <button className="lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
             <Menu className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} />
           </button>
-          <form onSubmit={submitSearch} className="relative hidden max-w-xl flex-1 sm:block" role="search">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search cases, clients, or vehicles"
-              aria-label="Search cases by number, client, or vehicle"
-              className="h-11 w-full rounded-xl border border-border bg-card pl-11 pr-20 text-sm text-foreground shadow-sheet transition-colors duration-150 placeholder:text-muted-foreground hover:border-input focus:border-ring/60 focus:outline-none focus:ring-2 focus:ring-ring/15"
-            />
-            <span className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1" aria-hidden>
-              <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-border bg-secondary px-1.5 font-sans text-[11px] text-muted-foreground">{IS_MAC ? '⌘' : 'Ctrl'}</kbd>
-              <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-border bg-secondary px-1.5 font-sans text-[11px] text-muted-foreground">K</kbd>
-            </span>
-          </form>
+          <div className="hidden min-w-0 items-center gap-2 text-[13px] md:flex">
+            <Landmark size={15} className="text-primary" /><span className="truncate text-muted-foreground">{orgName}</span>
+            <span aria-hidden className="text-muted-foreground">/</span>
+            <span className="truncate font-medium">{NAV_GROUPS.flatMap(group => group.items).find(item => item.to === location.pathname)?.label ?? 'Case detail'}</span>
+          </div>
+          <div className="ml-auto"><WorkspaceSearch destinations={NAV_GROUPS.flatMap(group => group.items).filter(item => !item.adminOnly || showAdmin)} /></div>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
               className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card shadow-sheet transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               onClick={() => navigate('/approvals')}
@@ -232,7 +204,7 @@ export default function AppLayout() {
             </DropdownMenu>
           </div>
         </header>
-        <main className="mx-auto max-w-[1440px] px-4 py-8 md:px-8 md:py-10">
+        <main className="mx-auto max-w-[1440px] px-4 py-5 md:px-7 md:py-7">
           <div key={location.pathname} className="knight-enter">
             <Outlet />
           </div>

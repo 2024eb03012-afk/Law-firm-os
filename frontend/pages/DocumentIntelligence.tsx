@@ -1,4 +1,5 @@
 // Document Intelligence: upload, classify, extract (simulated), review, and manage documents.
+import { useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import {
   Upload, RefreshCw, CalendarDays, Users, Type, FileText, CheckCheck, MoreHorizontal, Files, FileCheck2, FileWarning, FolderTree,
@@ -49,7 +50,8 @@ export default function DocumentIntelligence() {
 
   const [status, setStatus] = useState('all')
   const [category, setCategory] = useState('all')
-  const [uploadOpen, setUploadOpen] = useState(false)
+  const [searchParams] = useSearchParams()
+  const [uploadOpen, setUploadOpen] = useState(searchParams.get('upload') === '1')
   const [caseId, setCaseId] = useState('')
   const [name, setName] = useState('')
   const [cat, setCat] = useState('Other')

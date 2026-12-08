@@ -1,46 +1,32 @@
-/* Knight AI Workspace theme.
-   World: a law firm's chambers. Warm ivory paper, charcoal ink, a dark
-   walnut-and-graphite rail, and restrained champagne gold used the way a
-   firm uses brass: on the seal, the selection and the item that needs an
-   attorney. Status colors are toned into the same warm ramp and only carry
-   meaning. No purple, no neon, no hue gradients. */
+/* Shared workspace palette and typography. */
 :root:root {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', SFMono-Regular, Consolas, monospace;
   --font-display: 'Source Serif 4', 'Iowan Old Style', Georgia, serif;
 
-  /* Surfaces */
-  --background: 40 27% 96%;         /* #f8f6f2 ivory */
-  --card: 40 33% 99.4%;             /* #fefdfb sheet */
-  --popover: 40 33% 99.4%;
-  --sidebar: 40 24% 93.5%;          /* #f2efe9 inset surface (notes, docket, bubbles) */
-  --secondary: 40 22% 94%;          /* #f3f0eb chips, table heads */
-  --muted: 40 22% 94%;
-  --accent: 40 20% 91.5%;           /* #ede9e2 hover surface */
-
-  /* Text roles */
-  --foreground: 216 14% 14%;        /* #1f2329 charcoal */
-  --card-foreground: 216 14% 14%;
-  --popover-foreground: 216 14% 14%;
-  --body-foreground: 216 8% 32%;    /* #4b5058 */
-  --secondary-foreground: 216 14% 14%;
-  --muted-foreground: 222 5% 44%;   /* #6b6e76 */
-  --accent-foreground: 216 14% 14%;
-
-  /* Primary action: charcoal-navy ink */
-  --primary: 216 24% 17%;           /* #212935 */
-  --primary-foreground: 40 27% 97%;
-  --ring: 216 24% 30%;
-
-  /* Champagne gold: seal, selection, attention */
-  --gold: 37 38% 52%;               /* #b48e55 */
-  --gold-ink: 36 44% 35%;           /* #81622f, gold as text on ivory (5.3:1) */
-  --gold-soft: 38 50% 93%;          /* #f6efe3 */
-  --stone: 38 16% 74%;              /* colonnade line art */
-
-  /* Hairlines */
-  --border: 38 18% 88.5%;           /* #e8e3da */
-  --input: 38 15% 83%;              /* #dad5cb */
+  --background: 162 13% 96%;
+  --card: 0 0% 100%;
+  --popover: 0 0% 100%;
+  --sidebar: 160 15% 94%;
+  --secondary: 160 13% 95%;
+  --muted: 160 13% 94%;
+  --accent: 161 21% 91%;
+  --foreground: 167 27% 14%;
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --body-foreground: 166 15% 24%;
+  --secondary-foreground: var(--foreground);
+  --muted-foreground: 166 10% 33%;
+  --accent-foreground: var(--foreground);
+  --primary: 167 45% 25%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 167 45% 31%;
+  --gold: 39 49% 62%;
+  --gold-ink: 35 54% 31%;
+  --gold-soft: 40 59% 93%;
+  --stone: 158 17% 71%;
+  --border: 157 12% 81%;
+  --input: 159 11% 77%;
 
   /* Semantic, toned into the ramp; each has a soft fill for pills */
   --destructive: 4 48% 40%;         /* #97392f oxblood */
@@ -56,19 +42,16 @@
   --info-soft: 214 32% 93%;
   --slate: 214 12% 50%;
 
-  /* Charts: charcoal leads, gold marks the one figure that matters, stone steps */
-  --chart-1: 216 24% 17%;
-  --chart-2: 37 38% 52%;
-  --chart-3: 38 10% 62%;
-  --chart-4: 38 14% 76%;
-  --chart-5: 38 18% 86%;
-
-  /* Rail: the dark sidebar */
-  --rail: 220 12% 11%;              /* #181b20 */
-  --rail-raised: 220 10% 15%;       /* #22252b */
-  --rail-border: 220 8% 21%;
-  --rail-foreground: 40 20% 90%;    /* #ebe7df */
-  --rail-muted: 220 6% 62%;         /* #9a9ea6 */
+  --chart-1: 166 41% 34%;
+  --chart-2: 39 54% 53%;
+  --chart-3: 211 39% 50%;
+  --chart-4: 161 26% 69%;
+  --chart-5: 13 41% 63%;
+  --rail: 171 33% 12%;
+  --rail-raised: 168 26% 16%;
+  --rail-border: 167 17% 25%;
+  --rail-foreground: 156 17% 95%;
+  --rail-muted: 160 12% 77%;
 
   --radius: 0.5rem;                 /* 8 controls; cards use 12 */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -90,7 +73,7 @@
   --popover-foreground: 45 14% 92%;
   --body-foreground: 42 6% 70%;
   --secondary-foreground: 45 14% 92%;
-  --muted-foreground: 40 4% 57%;
+  --muted-foreground: 40 5% 70%;
   --accent-foreground: 45 14% 92%;
 
   --primary: 40 20% 88%;
@@ -134,6 +117,7 @@
 
 body {
   -webkit-font-smoothing: antialiased;
+  font-weight: 500;
   font-feature-settings: 'cv11', 'ss01';
 }
 
@@ -149,8 +133,8 @@ body {
 /* Titles: the editorial serif. Page titles, card titles, banners. */
 .knight-title {
   font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   font-optical-sizing: auto;
 }
 
@@ -176,6 +160,59 @@ body {
 .recharts-cartesian-axis-tick text,
 .recharts-legend-item-text {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   fill: hsl(var(--muted-foreground));
+}
+
+.firm-briefing {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.35rem, 2.7vw, 2.5rem);
+  margin-bottom: 1.25rem;
+  border: 1px solid #28564e;
+  border-radius: 12px;
+  background: #193f38;
+  color: #f4f5ed;
+}
+.briefing-date {
+  color: #e8d2a4;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.briefing-art { width: 40%; height: 118%; right: -1%; bottom: -6%; color: #a1c5b6; opacity: .75; }
+.briefing-link { text-decoration: underline; text-decoration-color: #61867b; text-underline-offset: 4px; }
+.briefing-link:hover { color: white; text-decoration-color: currentColor; }
+.overview-metrics {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: hsl(var(--border));
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+}
+.overview-metrics > div { border: 0; border-radius: 0; box-shadow: none; padding: 1rem; }
+.overview-metrics > div > div { position: relative; }
+.overview-metrics > div > div > span[aria-hidden] { display: none; }
+.overview-metrics > div > div > div > span:nth-child(2) { font-family: var(--font-sans); font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; }
+.overview-metrics > div:nth-child(4) { background: hsl(var(--gold-soft)); }
+.overview-metrics > div:nth-child(4) > div > div > span:first-child { color: hsl(var(--gold-ink)); }
+.workspace-search-trigger {
+  display: flex; align-items: center; gap: .65rem; border: 1px solid hsl(var(--border));
+  background: hsl(var(--background)); color: hsl(var(--muted-foreground)); border-radius: 7px;
+  padding: .45rem .65rem; font-size: .875rem; font-weight: 600; text-align: left;
+}
+.workspace-search-trigger:hover { border-color: hsl(var(--input)); color: hsl(var(--foreground)); }
+.workspace-search-trigger kbd { margin-left: 1.5rem; font: inherit; font-size: .75rem; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 4px; padding: .1rem .3rem; }
+.workspace-command [cmdk-group-heading] { font-size: .8rem; font-weight: 700; color: hsl(var(--muted-foreground)); padding: .7rem .7rem .3rem; }
+.workspace-command [cmdk-item] { display: flex; align-items: center; gap: .7rem; cursor: pointer; border-radius: 6px; padding: .6rem .7rem; font-size: .85rem; }
+.workspace-command [cmdk-item] svg, .workspace-command small { color: hsl(var(--muted-foreground)); }
+.workspace-command [cmdk-item][data-selected="true"] { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
+@media (min-width: 1280px) { .overview-metrics { grid-template-columns: repeat(6,minmax(0,1fr)); } }
+@media (max-width: 639px) {
+  .overview-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .briefing-art { display: none; }
+  .workspace-search-trigger kbd { display: none; }
 }
