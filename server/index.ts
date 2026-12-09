@@ -27,31 +27,6 @@ function runQuery<T = Record<string, unknown>>(sql: string, params?: unknown[]):
   query: runQuery,
 }
 
-async function callOpenAiApi(messages: Array<{ role: string; content: string }>, model = 'gpt-4o-mini', temperature = 0.3) {
-  const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey) return null
-  const resp = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({ model, messages, temperature }),
-  })
-  if (!resp.ok) {
-    const txt = await resp.text()
-    throw new Error(`OpenAI HTTP ${resp.status}: ${txt}`)
-  }
-  const json = (await resp.json()) as {
-    choices?: Array<{ message?: { content?: string } }>
-    usage?: { total_tokens?: number }
-  }
-  return {
-    text: json.choices?.[0]?.message?.content ?? '',
-    tokens: json.usage?.total_tokens ?? 1200,
-  }
-}
-
 function buildDemoAiResponse(prompt: string, userMessage?: string): string {
   const caseNumMatch = prompt.match(/(KL-[A-Z0-9-]+)/)
   const caseNum = caseNumMatch?.[1] ?? 'KL-DEMO-0001'
@@ -134,7 +109,7 @@ Matter: ${caseNum}
 Client: ${clientName}
 
 1. Summary of Matter Records
-This draft was generated from the permitted case records available in Knight AI Workspace for ${caseNum}. All factual items should be verified against primary source documents prior to external use.
+This draft was generated from the permitted case records available in LawFirm OS for ${caseNum}. All factual items should be verified against primary source documents prior to external use.
 
 2. Key Factual & Evidence Notes
 - Case Reference: ${caseNum}
@@ -154,19 +129,19 @@ This draft was generated from the permitted case records available in Knight AI 
 - **Record-backed status:** The matter file for ${caseNum} is loaded from the local PostgreSQL workspace database (Case record ${caseNum}).
 - **Missing / unverified items:** If you need specific line-item mileage or repair dates not listed in the uploaded documents, please confirm them directly from the primary repair orders before taking any external step.
 
-*(Local demo AI response — set \`OPENAI_API_KEY\` in your environment to use live OpenAI responses. Operational aid only, not legal advice.)*`
+*(Local demo AI response — offline demo mode only. Operational aid only, not legal advice.)*`
 }
 
+// Offline PGlite demo-only stub (legacy handlers until Phase 11b moves AI pages to ai-chat).
 ;(globalThis as Record<string, unknown>).openai = {
   text: {
-    async generate(opts: { instruction: string; model?: string; temperature?: number }) {
-      const live = await callOpenAiApi([{ role: 'user', content: opts.instruction }], opts.model, opts.temperature)
-      const data = live?.text || buildDemoAiResponse(opts.instruction)
+    async generate(opts: { instruction: string }) {
+      const data = buildDemoAiResponse(opts.instruction)
       return {
         data: {
           queryData: {
             data,
-            metadata: { tokenUsage: { totalTokens: live?.tokens ?? 950 } },
+            metadata: { tokenUsage: { totalTokens: 950 } },
           },
         },
       }
@@ -176,18 +151,14 @@ This draft was generated from the permitted case records available in Knight AI 
     async generate(opts: {
       systemMessage: string
       messages: Array<{ role: string; content: string }>
-      model?: string
-      temperature?: number
     }) {
-      const allMessages = [{ role: 'system', content: opts.systemMessage }, ...opts.messages]
-      const live = await callOpenAiApi(allMessages, opts.model, opts.temperature)
       const lastUserMsg = [...opts.messages].reverse().find((m) => m.role === 'user')?.content
-      const data = live?.text || buildDemoAiResponse(opts.systemMessage, lastUserMsg)
+      const data = buildDemoAiResponse(opts.systemMessage, lastUserMsg)
       return {
         data: {
           queryData: {
             data,
-            metadata: { tokenUsage: { totalTokens: live?.tokens ?? 820 } },
+            metadata: { tokenUsage: { totalTokens: 820 } },
           },
         },
       }
@@ -198,8 +169,11 @@ This draft was generated from the permitted case records available in Knight AI 
 // Import backend handlers after globals are initialized
 const BACKEND_ROUTES: Record<string, () => Promise<{ default: (req: { params: Record<string, unknown>; user: { email: string; fullName: string } }) => Promise<unknown> }>> = {
   'ai/chatAssistant': () => import('../backend/ai/chatAssistant'),
+  'ai/deleteConversation': () => import('../backend/ai/deleteConversation'),
   'ai/generateDraft': () => import('../backend/ai/generateDraft'),
   'ai/generateResearch': () => import('../backend/ai/generateResearch'),
+  'ai/getConversation': () => import('../backend/ai/getConversation'),
+  'ai/listConversations': () => import('../backend/ai/listConversations'),
   'ai/runCaseAnalysis': () => import('../backend/ai/runCaseAnalysis'),
   'analytics/getAnalytics': () => import('../backend/analytics/getAnalytics'),
   'approvals/listApprovals': () => import('../backend/approvals/listApprovals'),
@@ -217,6 +191,10 @@ const BACKEND_ROUTES: Record<string, () => Promise<{ default: (req: { params: Re
   'documents/updateDocument': () => import('../backend/documents/updateDocument'),
   'drafts/listDrafts': () => import('../backend/drafts/listDrafts'),
   'drafts/saveDraft': () => import('../backend/drafts/saveDraft'),
+  'inquiries/createInquiry': () => import('../backend/inquiries/createInquiry'),
+  'inquiries/deleteInquiry': () => import('../backend/inquiries/deleteInquiry'),
+  'inquiries/listInquiries': () => import('../backend/inquiries/listInquiries'),
+  'inquiries/updateInquiry': () => import('../backend/inquiries/updateInquiry'),
   'integrations/listIntegrations': () => import('../backend/integrations/listIntegrations'),
   'integrations/updateIntegration': () => import('../backend/integrations/updateIntegration'),
   'overview/getOverview': () => import('../backend/overview/getOverview'),
@@ -278,7 +256,7 @@ async function main() {
 
   const port = Number(process.env.PORT || 5173)
   app.listen(port, '127.0.0.1', () => {
-    console.log(`Knight AI Workspace running at http://localhost:${port}`)
+    console.log(`LawFirm OS running at http://localhost:${port}`)
     console.log(supabaseAuthEnabled ? '[Auth] API requires a Supabase session with an active membership' : '[Auth] Supabase not configured: local demo mode, no sign-in')
   })
 }

@@ -40,6 +40,12 @@ create function extensions.cosine_distance(a real[], b real[]) returns float8 la
   select 1 - (select sum(x * y) from unnest(a, b) as t(x, y))
            / nullif(sqrt((select sum(v * v) from unnest(a) as u(v))) * sqrt((select sum(v * v) from unnest(b) as w(v))), 0) $$;
 create operator extensions.<=> (leftarg = real[], rightarg = real[], function = extensions.cosine_distance);
+-- Vault and pg_net stand-ins: http_post records the request instead of sending it.
+create schema vault; create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+create schema net; create table net.calls (url text, headers jsonb, body jsonb);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}',
+                              timeout_milliseconds int default 5000) returns bigint language sql as $$
+  insert into net.calls values (url, headers, body) returning 1::bigint $$;
 `
 
 let pass = 0, fail = 0
@@ -419,9 +425,9 @@ await expectAllowed('super admin can change model pricing', U.superA, `update pu
 
 console.log('\nPhase 2c: agents and runs')
 await expectDenied('paralegal cannot configure agents', U.para, `insert into public.agents (organization_id, key, name, system_prompt) values ('${ORG}','intake','Intake','x')`)
-const ag = await expectAllowed('admin configures an agent', U.admin, `insert into public.agents (organization_id, key, name, system_prompt, enabled) values ('${ORG}','case_review','Case Review Agent','Review the matter.', true) returning id`)
+const ag = await expectAllowed('admin configures an agent', U.admin, `insert into public.agents (organization_id, key, name, system_prompt, enabled) values ('${ORG}','custom_review','Custom Review Agent','Review the matter.', true) returning id`)
 const AG = ag?.rows[0].id
-const off = await db.query(`insert into public.agents (organization_id, key, name, system_prompt, enabled) values ($1,'drafting','Drafting','x',false) returning id`, [ORG])
+const off = await db.query(`insert into public.agents (organization_id, key, name, system_prompt, enabled) values ($1,'custom_drafting','Drafting','x',false) returning id`, [ORG])
 const ver = await expectAllowed('prompt change bumps the version', U.admin, `update public.agents set system_prompt='Review the matter carefully.', version=99 where id=$1 returning version`, [AG])
 if (ver) ver.rows[0].version === 2 ? ok('agent version is 2') : bad('agent version', ver.rows[0].version)
 await expectRows('agent change audited (changed columns only)', U.admin, `select * from public.activity_logs where action='agents.update' and details->'changed' ? 'system_prompt'`, 1)
@@ -467,7 +473,7 @@ if (ms) ms.rows[0].approved_by === U.itAdmin ? ok('approver recorded as the call
 const moved = await expectAllowed('changing the URL', U.itAdmin, `update public.mcp_servers set url='https://other.example.com/mcp' where id=$1 returning enabled`, [ms?.rows[0].id])
 if (moved) moved.rows[0].enabled === false ? ok('a changed URL needs approval again') : bad('URL change kept approval')
 await expectDenied('paralegal cannot add MCP servers', U.para, `insert into public.mcp_servers (organization_id, name, url) values ('${ORG}','x','https://x.example.com')`)
-await expectAllowed('IT admin defines a Knight MCP tool', U.itAdmin, `insert into public.mcp_tools (organization_id, name, required_permission, enabled) values ('${ORG}','search_cases','ai.use',true)`)
+await expectAllowed('IT admin configures a Knight MCP tool', U.itAdmin, `update public.mcp_tools set required_permission='ai.use', enabled=true where organization_id='${ORG}' and server_id is null and name='search_cases' returning id`)
 await expectDenied('paralegal cannot enable tools', U.para, `update public.mcp_tools set enabled=false`)
 await expectDenied('users cannot write MCP call history', U.para, `insert into public.mcp_tool_calls (organization_id, tool_name, source, status) values ('${ORG}','search_cases','ai_brain','succeeded')`)
 await db.query(`insert into public.mcp_tool_calls (organization_id, tool_name, user_id, source, status) values ($1,'search_cases',$2,'external_client','succeeded'), ($1,'search_cases',$3,'external_client','denied')`, [ORG, U.para, U.atty])
@@ -531,6 +537,369 @@ await expectAllowed('deleting a case with members still cascades past the audit 
 await expectAllowed('department delete clears member departments', U.admin, `delete from public.departments where id='${DEPT}'`)
 const nd3 = await db.query(`select department_id from public.organization_members where user_id=$1`, [NEWBIE])
 nd3.rows[0].department_id === null ? ok('member department set to null') : bad("department kept", nd3.rows[0])
+
+console.log('\nPhase 11a: core pages')
+const n1 = await expectAllowed('attorney creates a case without a number', U.atty, `insert into public.cases (organization_id, case_type, case_number) values ('${ORG}','Lemon Law', '') returning case_number, intake_date`)
+const n2 = await expectAllowed('second case gets the next number', U.atty, `insert into public.cases (organization_id, case_type, case_number) values ('${ORG}','Lemon Law', '') returning id, case_number`)
+const yr = new Date().getUTCFullYear()
+const num1 = n1?.rows[0]?.case_number, num2 = n2?.rows[0]?.case_number
+num1 === `KL-${yr}-0001` && num2 === `KL-${yr}-0002` ? ok('case numbers are sequential per organization and year') : bad('unexpected case numbers', { num1, num2 })
+n1?.rows[0]?.intake_date ? ok('intake date defaults to today') : bad('intake date missing')
+const n3 = await expectAllowed('other organization numbers independently', U.otherOrgAdmin, `insert into public.cases (organization_id, case_type, case_number) values ('${ORG2}','Lemon Law', '') returning case_number`)
+n3?.rows[0]?.case_number === `KL-${yr}-0001` ? ok('numbering is per organization') : bad('shared counter', n3?.rows[0])
+await expectDenied('nobody can read the case number counters', U.owner, 'select * from private.case_number_counters')
+const NC = n2?.rows[0]?.id
+await expectRows('case creation was audited with the attorney as actor', U.admin, `select * from public.activity_logs where action='case.created' and case_id='${NC}' and actor_id='${U.atty}'`, 1)
+
+await expectRows('case_list shows the attorney only their matters', U.atty, `select * from public.case_list where organization_id='${ORG}' and id not in (select case_id from public.case_members where user_id='${U.atty}') and lead_attorney_id is distinct from '${U.atty}'`, 0)
+await expectRows('case_list shows outsiders nothing', U.outsider, 'select * from public.case_list', 0)
+await expectRows('case_list hides other organizations from admins', U.admin, `select * from public.case_list where organization_id='${ORG2}'`, 0)
+await expectDenied('anon cannot read case_list', null, 'select * from public.case_list')
+
+await expectAllowed('attorney adds a vehicle', U.atty, `insert into public.vehicles (organization_id, case_id, year, make, model) values ('${ORG}','${NC}',2022,'Tesla','Model Y')`)
+await expectRows('case_list carries the vehicle', U.atty, `select * from public.case_list where id='${NC}' and vehicle='2022 Tesla Model Y'`, 1)
+await db.query(`update public.cases set updated_at = now() - interval '1 day' where id = $1`, [NC])
+await expectAllowed('attorney adds a task on the matter', U.atty, `insert into public.tasks (organization_id, case_id, title, due_date) values ('${ORG}','${NC}','Request repair orders', current_date + 7)`)
+const touched = await db.query(`select updated_at > now() - interval '1 hour' as fresh from public.cases where id=$1`, [NC])
+touched.rows[0]?.fresh ? ok('task activity bumps the case updated_at') : bad('case not touched', touched.rows[0])
+await expectAllowed('attorney adds a timeline event', U.atty, `insert into public.case_events (organization_id, case_id, event_date, event_type, title) values ('${ORG}','${NC}', current_date, 'repair_attempt','Second repair attempt')`)
+await expectAllowed('attorney closes the task', U.atty, `update public.tasks set status='done' where case_id='${NC}'`)
+await expectRows('task, event and vehicle changes are audited', U.admin, `select * from public.activity_logs where case_id='${NC}' and action in ('task.created','task.updated','event.created','vehicle.created')`, 4)
+await expectAllowed('attorney changes the case status', U.atty, `update public.cases set status='active' where id='${NC}'`)
+await expectRows('status change was audited with from/to', U.admin, `select * from public.activity_logs where case_id='${NC}' and action='case.updated' and details->>'to_status'='active' and details->>'from_status'='intake'`, 1)
+await expectRows('a touch alone is not logged as a case update', U.admin, `select * from public.activity_logs where case_id='${NC}' and action='case.updated'`, 1)
+await expectRows('the viewer-level paralegal cannot read the audit of a matter they are not on', U.para, `select * from public.activity_logs where case_id='${NC}'`, 0)
+await expectAllowed('admin deletes the matter with its records', U.admin, `delete from public.cases where id='${NC}'`)
+await expectRows('deletion was audited at organization level', U.admin, `select * from public.activity_logs where action='case.deleted' and entity_id='${NC}' and case_id is null`, 1)
+await expectRows('matter records went with the case', U.admin, `select * from public.tasks where case_id='${NC}'`, 0)
+await expectAllowed('explicit case numbers are still accepted', U.atty, `insert into public.cases (organization_id, case_type, case_number) values ('${ORG}','Lemon Law','  IMPORT-77  ') returning case_number`)
+await expectRows('explicit numbers are trimmed', U.admin, `select * from public.cases where case_number='IMPORT-77'`, 1)
+
+console.log('\nPhase 6: agent catalog')
+const p6BUILT_IN = ['client_intake', 'document_processing', 'case_intelligence', 'legal_research', 'document_drafting', 'client_communication', 'case_review']
+const p6InList = p6BUILT_IN.map((k) => `'${k}'`).join(',')
+await expectRows('the seven built-in agents are installed and enabled', U.admin, `select * from public.agents where organization_id='${ORG}' and key in (${p6InList}) and enabled`, 7)
+await expectRows('every organization gets its own copy', U.otherOrgAdmin, `select * from public.agents where organization_id='${ORG2}' and key in (${p6InList})`, 7)
+await expectRows('members cannot see another organization\'s agents', U.atty, `select * from public.agents where organization_id='${ORG2}'`, 0)
+await expectDenied('agents can only use tools from the catalog', U.admin, `update public.agents set tools = array['run_sql'] where organization_id='${ORG}' and key='case_review'`)
+await expectDenied('paralegal cannot change an agent\'s instructions', U.para, `update public.agents set system_prompt='x' where organization_id='${ORG}' and key='case_review'`)
+const p6AgentId = async (key) => (await db.query(`select id from public.agents where organization_id=$1 and key=$2`, [ORG, key])).rows[0].id
+const A_CI = await p6AgentId('case_intelligence'), A_COMM = await p6AgentId('client_communication'), A_DRAFT = await p6AgentId('document_drafting')
+await expectDenied('oversized run input is rejected', U.atty, `insert into public.agent_executions (organization_id, agent_id, case_id, idempotency_key, input) values ('${ORG}','${A_CI}','${C1}','p6-big-000001', jsonb_build_object('focus', repeat('x', 200000)))`)
+
+console.log('\nPhase 6: worker functions are not reachable from the API')
+for (const call of [`private.agent_claim('x', 300, 2)`, `private.agent_checkpoint(gen_random_uuid(), 'x', '{}', 1, 300)`,
+  `private.agent_yield(gen_random_uuid(), 'x', '{}', 1)`, `private.agent_fail(gen_random_uuid(), 'x', 'e', true)`,
+  `private.agent_complete(gen_random_uuid(), 'x', '{}', '{}', null)`, 'private.kick_agent_worker()', `private.install_default_agents('${ORG}')`]) {
+  await expectDenied(`owner cannot call ${call.split('(')[0]}`, U.owner, `select ${call}`)
+}
+await expectDenied('anon cannot p6Claim runs', null, `select private.agent_claim('x', 300, 2)`)
+await expectDenied('users cannot read Vault', U.owner, 'select * from vault.decrypted_secrets')
+
+console.log('\nPhase 6: durable queue')
+await db.query(`insert into vault.decrypted_secrets values ('agent_worker_url','https://example.test/functions/v1/agent-worker'), ('agent_worker_secret', $1)`, ['s'.repeat(48)])
+const p6Claim = (w) => db.query(`select id, status, lease_owner, attempt from private.agent_claim($1, 300, 5)`, [w])
+const p6RunRow = async (id) => (await db.query('select * from public.agent_executions where id=$1', [id])).rows[0]
+const p6R1 = await expectAllowed('attorney starts a Case Intelligence run', U.atty, `insert into public.agent_executions (organization_id, agent_id, case_id, idempotency_key, input) values ('${ORG}','${A_CI}','${C1}','p6-run-000001','{"focus":"repairs"}') returning id`)
+const R1 = p6R1?.rows[0].id
+const p6Kick = await db.query(`select * from net.calls where headers->>'x-knight-worker-secret' = $1`, ['s'.repeat(48)])
+p6Kick.rows.length >= 1 ? ok('a new run wakes the worker with the shared secret') : bad('worker was not woken')
+const p6C1 = await p6Claim('w1')
+p6C1.rows.length === 1 && p6C1.rows[0].id === R1 && p6C1.rows[0].status === 'running' ? ok('worker claims the queued run') : bad('p6Claim', p6C1.rows)
+;(await p6Claim('w2')).rows.length === 0 ? ok('a leased run is not claimed twice') : bad('double p6Claim')
+const p6CpOther = await db.query(`select private.agent_checkpoint($1, 'w2', '{"v":1}', 1, 300) as ok`, [R1])
+p6CpOther.rows[0].ok === false ? ok('a worker without the lease cannot checkpoint') : bad('foreign checkpoint')
+const p6CpOwn = await db.query(`select private.agent_checkpoint($1, 'w1', '{"v":1,"turns":1}', 1, 300) as ok`, [R1])
+p6CpOwn.rows[0].ok === true && (await p6RunRow(R1)).state.turns === 1 ? ok('the lease holder checkpoints state') : bad('checkpoint')
+await expectDenied('the requester cannot advance a running run', U.atty, `update public.agent_executions set status='succeeded' where id='${R1}'`)
+const p6F1 = await db.query(`select private.agent_fail($1, 'w1', 'AI provider rate limit reached', true) as s`, [R1])
+const p6AfterFail = await p6RunRow(R1)
+p6F1.rows[0].s === 'queued' && p6AfterFail.attempt === 1 && new Date(p6AfterFail.next_attempt_at) > new Date() ? ok('a retryable failure is requeued with backoff') : bad('retry', p6AfterFail)
+;(await p6Claim('w1')).rows.length === 0 ? ok('the run waits out its backoff') : bad('backoff ignored')
+await db.query(`update public.agent_executions set next_attempt_at = now() - interval '1 second' where id=$1`, [R1])
+const p6C3 = await p6Claim('w3')
+p6C3.rows[0]?.attempt === 1 && (await p6RunRow(R1)).state.turns === 1 ? ok('the retry resumes from the saved state') : bad('resume', p6C3.rows)
+await db.query(`update public.agent_executions set lease_expires_at = now() - interval '1 second' where id=$1`, [R1])
+const p6C4 = await p6Claim('w4')
+p6C4.rows[0]?.id === R1 && p6C4.rows[0].attempt === 2 && p6C4.rows[0].lease_owner === 'w4' ? ok('a run whose worker died is recovered and counted as an attempt') : bad('recovery', p6C4.rows)
+await db.query(`update public.agent_executions set lease_expires_at = now() - interval '1 second' where id=$1`, [R1])
+await p6Claim('w5')
+const p6Dead = await p6RunRow(R1)
+p6Dead.status === 'failed' && p6Dead.attempt === 3 && /too many times/.test(p6Dead.error) ? ok('after max attempts the run fails for good') : bad('p6Dead letter', p6Dead)
+await expectRows('run start and failure are in the activity log', U.admin, `select * from public.activity_logs where entity_id='${R1}' and action in ('agent.run_requested','agent.run_failed')`, 2)
+
+const p6R2 = await expectAllowed('attorney starts a second run', U.atty, `insert into public.agent_executions (organization_id, agent_id, case_id, idempotency_key) values ('${ORG}','${A_CI}','${C1}','p6-run-000002') returning id`)
+const R2 = p6R2?.rows[0].id
+await p6Claim('w6')
+const p6Y = await db.query(`select private.agent_yield($1, 'w6', '{"v":1,"turns":3}', 3) as ok`, [R2])
+const p6Yielded = await p6RunRow(R2)
+p6Y.rows[0].ok && p6Yielded.status === 'queued' && p6Yielded.attempt === 0 && p6Yielded.lease_owner === null ? ok('a run out of time is handed back without using an attempt') : bad('yield', p6Yielded)
+;(await p6Claim('w7')).rows.some((r) => r.id === R2) ? ok('the handed-back run is picked up on the next pass') : bad('p6Yielded run not reclaimed')
+const p6Nf = await db.query(`select private.agent_fail($1, 'w7', 'The answer was longer than this agent''s output limit', false) as s`, [R2])
+p6Nf.rows[0].s === 'failed' ? ok('a permanent error fails immediately') : bad('permanent error', p6Nf.rows[0])
+
+console.log('\nPhase 6: drafts always go through approval')
+// what the worker's finalize does, step by step: the draft is written as the requester, then the run is completed
+async function p6FinishWithDraft(agent, key, worker, insertSql) {
+  const r = await as(U.atty, () => db.query(`insert into public.agent_executions (organization_id, agent_id, case_id, idempotency_key, input) values ($1,$2,$3,$4,'{}') returning id`, [ORG, agent, C1, key]))
+  const run = r.rows[0].id
+  await p6Claim(worker)
+  const draft = await as(U.atty, () => db.query(insertSql))
+  const approval = draft.rows[0].approval_id
+  await db.query(`update public.approvals set requested_via='agent' where id=$1`, [approval])
+  const done = await db.query(`select private.agent_complete($1, $2, '{"result":{}}', '{"v":1}', $3) as ok`, [run, worker, approval])
+  return { run, approval, draftId: draft.rows[0].id, ok: done.rows[0].ok }
+}
+const p6M1 = await p6FinishWithDraft(A_COMM, 'p6-comm-00001', 'w8', `insert into public.communications (organization_id, case_id, channel, subject, body, status, ai_generated) values ('${ORG}','${C1}','email','Repair update','Fictional body','pending_approval',true) returning id, approval_id`)
+p6M1.ok && p6M1.approval && (await p6RunRow(p6M1.run)).status === 'waiting_approval' ? ok('a drafted message leaves the run waiting for approval') : bad('waiting_approval', p6M1)
+await expectRows('the approval records the requester and that an agent drafted it', U.admin, `select * from public.approvals where id='${p6M1.approval}' and requested_by='${U.atty}' and requested_via='agent' and kind='communication'`, 1)
+await expectDenied('the requester cannot approve their own agent draft', U.atty, `update public.approvals set status='approved' where id='${p6M1.approval}'`)
+await expectDenied('a paralegal without approvals.decide cannot approve it', U.para, `update public.approvals set status='approved' where id='${p6M1.approval}'`)
+await expectAllowed('an admin approves the drafted message', U.admin, `update public.approvals set status='approved' where id='${p6M1.approval}'`)
+await expectRows('approval finishes the run and records the decision', U.atty, `select * from public.agent_executions where id='${p6M1.run}' and status='succeeded' and state->'decision'->>'status'='approved' and finished_at is not null`, 1)
+await expectRows('the message is approved, not sent', U.atty, `select * from public.communications where id='${p6M1.draftId}' and status='approved' and sent_at is null`, 1)
+
+const p6D1 = await p6FinishWithDraft(A_DRAFT, 'p6-draft-0001', 'w9', `insert into public.documents (organization_id, case_id, kind, title, source, content, status, ai_generated) values ('${ORG}','${C1}','draft','Demand letter (draft)','ai','AI-GENERATED DRAFT','pending_approval',true) returning id, approval_id`)
+await expectAllowed('an admin rejects the drafted document', U.admin, `update public.approvals set status='rejected', decision_note='Needs the repair dates' where id='${p6D1.approval}'`)
+await expectRows('rejection cancels the run', U.atty, `select * from public.agent_executions where id='${p6D1.run}' and status='cancelled' and state->'decision'->>'note'='Needs the repair dates'`, 1)
+await expectRows('the rejected document is marked rejected', U.atty, `select * from public.documents where id='${p6D1.draftId}' and status='rejected'`, 1)
+
+const p6M2 = await p6FinishWithDraft(A_COMM, 'p6-comm-00002', 'w10', `insert into public.communications (organization_id, case_id, channel, subject, body, status, ai_generated) values ('${ORG}','${C1}','email','Second update','Fictional body','pending_approval',true) returning id, approval_id`)
+await expectAllowed('the requester cancels a run that waits for approval', U.atty, `update public.agent_executions set status='cancelled' where id='${p6M2.run}'`)
+await expectRows('cancelling withdraws its approval request', U.admin, `select * from public.approvals where id='${p6M2.approval}' and status='cancelled'`, 1)
+await expectRows('and returns the message to draft', U.atty, `select * from public.communications where id='${p6M2.draftId}' and status='draft' and approval_id is null`, 1)
+const p6Late = await db.query(`select private.agent_complete($1, 'w10', '{}', '{}', null) as ok`, [p6M2.run])
+p6Late.rows[0].ok === false ? ok('a worker cannot complete a run that was cancelled') : bad('completed a cancelled run')
+await expectRows('outsiders see none of these runs', U.outsider, `select * from public.agent_executions where organization_id='${ORG}'`, 0)
+
+console.log('\nPhase 11b: document review')
+const rd = await expectAllowed('attorney adds a document (review spoof ignored)', U.atty, `insert into public.documents (organization_id, case_id, title, status, review_status, reviewed_by) values ('${ORG}','${C1}','Repair order RO-1','uploaded','reviewed','${U.admin}') returning id, review_status, reviewed_by`)
+const RD = rd?.rows[0].id
+rd?.rows[0].review_status === 'pending' && rd.rows[0].reviewed_by === null ? ok('new documents start unreviewed') : bad('review spoof', rd?.rows[0])
+await expectAllowed('attorney marks it reviewed', U.atty, `update public.documents set review_status='reviewed', reviewed_by='${U.admin}' where id='${RD}'`)
+await expectRows('the database records who reviewed it and when', U.atty, `select * from public.documents where id='${RD}' and reviewed_by='${U.atty}' and reviewed_at is not null`, 1)
+await expectDenied('a viewer cannot change review status', U.member, `update public.documents set review_status='flagged' where id='${RD}'`)
+await expectDenied('an outsider cannot change review status', U.outsider, `update public.documents set review_status='flagged' where id='${RD}'`)
+await expectDenied('only known review values are accepted', U.atty, `update public.documents set review_status='approved' where id='${RD}'`)
+await expectAllowed('attorney sets it back to pending', U.atty, `update public.documents set review_status='pending' where id='${RD}'`)
+await expectRows('pending clears the review time', U.atty, `select * from public.documents where id='${RD}' and reviewed_at is null`, 1)
+await expectRows('review changes are in the activity log', U.admin, `select * from public.activity_logs where entity_id='${RD}' and action in ('document.reviewed','document.pending')`, 2)
+await expectRows('agent contracts are current for existing organizations', U.admin, `select * from public.agents where organization_id='${ORG}' and key='case_intelligence' and output_schema->'properties' ? 'case_overview'`, 1)
+
+console.log('\nPhase 7: MCP server and client')
+await expectRows('every organization gets the ten Knight tools', U.itAdmin, `select * from public.mcp_tools where organization_id='${ORG}' and server_id is null`, 10)
+await expectRows('tools that write start disabled', U.itAdmin, `select * from public.mcp_tools where organization_id='${ORG}' and server_id is null and name in ('create_task','update_task','draft_client_email','create_document_draft') and not enabled`, 4)
+await expectRows('the email tool is high risk and needs approval', U.itAdmin, `select * from public.mcp_tools where organization_id='${ORG}' and name='draft_client_email' and risk_level='high' and requires_approval and required_permission='communications.draft'`, 1)
+await expectRows('another organization gets its own copy', U.otherOrgAdmin, `select * from public.mcp_tools where organization_id='${ORG2}' and server_id is null`, 10)
+await expectRows('members cannot see another organization\'s tools', U.para, `select * from public.mcp_tools where organization_id='${ORG2}'`, 0)
+await expectDenied('paralegal cannot approve an MCP client', U.para, `insert into public.mcp_clients (organization_id, client_id, name, enabled) values ('${ORG}','client-a','Claude',true)`)
+const p7c = await expectAllowed('IT admin approves an MCP client (approver spoof ignored)', U.itAdmin, `insert into public.mcp_clients (organization_id, client_id, name, enabled, approved_by) values ('${ORG}','client-a','Claude',true,'${U.owner}') returning id, approved_by, approved_at, created_by`)
+p7c && p7c.rows[0].approved_by === U.itAdmin && p7c.rows[0].approved_at && p7c.rows[0].created_by === U.itAdmin ? ok('approver and creator recorded as the caller') : bad('approver spoofed', p7c?.rows[0])
+await expectDenied('an approved entry cannot be re-pointed to another client', U.itAdmin, `update public.mcp_clients set client_id='client-b' where id='${p7c?.rows[0].id}'`)
+await expectAllowed('IT admin turns the client off', U.itAdmin, `update public.mcp_clients set enabled=false where id='${p7c?.rows[0].id}'`)
+await expectRows('turning it off clears the approval', U.itAdmin, `select * from public.mcp_clients where id='${p7c?.rows[0].id}' and approved_by is null and approved_at is null`, 1)
+await expectRows('attorney (mcp.use) can see approved clients', U.atty, `select * from public.mcp_clients where organization_id='${ORG}'`, 1)
+await expectRows('a member without MCP access cannot', U.member, `select * from public.mcp_clients`, 0)
+await expectRows('another organization cannot', U.otherOrgAdmin, `select * from public.mcp_clients where organization_id='${ORG}'`, 0)
+await expectDenied('attorney cannot change client approvals', U.atty, `update public.mcp_clients set enabled=true where id='${p7c?.rows[0].id}'`)
+await expectRows('client approvals are in the activity log', U.admin, `select * from public.activity_logs where entity_id='${p7c?.rows[0].id}' and action like 'mcp_clients.%'`, 2)
+await expectDenied('users cannot store MCP server tokens', U.itAdmin, `select private.set_mcp_server_secret('${ms?.rows[0].id}', 'a-token-value')`)
+await expectDenied('users cannot reinstall tools', U.itAdmin, `select private.install_knight_mcp_tools('${ORG}')`)
+await expectDenied('users cannot read MCP server secret references', U.itAdmin, 'select * from private.mcp_server_secrets')
+await expectDenied('users cannot record a call as another OAuth client', U.atty, `insert into public.mcp_tool_calls (organization_id, tool_name, source, status, oauth_client_id) values ('${ORG}','search_cases','external_client','succeeded','client-a')`)
+
+console.log('\nPhase 8: Salesforce')
+await expectRows('paralegals can read Salesforce records by default', U.para, `select * from public.role_permissions where organization_id='${ORG}' and role='paralegal' and permission in ('crm.view','crm.request_update')`, 2)
+await expectRows('members cannot by default', U.member, `select * from public.role_permissions where organization_id='${ORG}' and role='member' and permission like 'crm.%'`, 0)
+await expectRows('new organizations get the CRM defaults too', U.otherOrgAdmin, `select * from public.role_permissions where organization_id='${ORG2}' and permission='crm.view'`, 4)
+const p8c = await db.query(`insert into public.integration_connections (organization_id, integration_key, status, config) values ($1,'salesforce','connected','{"login_url":"https://acme.my.salesforce.com"}') returning id`, [ORG])
+const SFC = p8c.rows[0].id
+await expectDenied('connection config cannot hold a secret', U.itAdmin, `update public.integration_connections set config='{"client_secret":"x"}' where id='${SFC}'`)
+await expectDenied('users cannot store integration credentials', U.itAdmin, `select private.set_integration_secret('${SFC}', '{"client_id":"a","client_secret":"b"}')`)
+await expectDenied('users cannot read OAuth state or PKCE verifiers', U.itAdmin, 'select * from private.integration_oauth_states')
+await expectDenied('users cannot claim update jobs', U.itAdmin, 'select * from private.crm_claim_updates(5)')
+await expectDenied('users cannot open a Salesforce write approval themselves', U.para, `insert into public.approvals (organization_id, kind, title, payload) values ('${ORG}','salesforce_write','Update Contact','{"object":"Contact"}')`)
+await expectDenied('nor disguise one as another kind', U.para, `insert into public.approvals (organization_id, kind, title, entity_type) values ('${ORG}','filing','x','crm_update')`)
+await expectDenied('users cannot write update jobs directly', U.para, `insert into public.crm_updates (organization_id, object_name, record_id, changes) values ('${ORG}','Contact','a0D30000001n7PiEAI','{"Email":{"from":null,"to":"x@y.z"}}')`)
+await expectDenied('users cannot write the integration log', U.para, `insert into public.integration_logs (organization_id, integration_key, action, status) values ('${ORG}','salesforce','list','succeeded')`)
+
+// What the salesforce function does for a proposal (as the server).
+async function p8Propose(label) {
+  const u = await db.query(`insert into public.crm_updates (organization_id, connection_id, object_name, record_id, record_label, changes, requested_by)
+    values ($1,$2,'Contact','a0D30000001n7PiEAI',$3,'{"Email":{"from":"old@example.com","to":"new@example.com"}}',$4) returning id`, [ORG, SFC, label, U.para])
+  const a = await db.query(`insert into public.approvals (organization_id, kind, title, entity_type, entity_id, payload, risk_level, requested_by, requested_via)
+    values ($1,'salesforce_write',$2,'crm_update',$3,'{"object":"Contact"}','high',$4,'integration') returning id`, [ORG, `Update Salesforce Contact: ${label}`, u.rows[0].id, U.para])
+  await db.query(`update public.crm_updates set approval_id=$1 where id=$2`, [a.rows[0].id, u.rows[0].id])
+  return { upd: u.rows[0].id, appr: a.rows[0].id }
+}
+const p8a = await p8Propose('Jane Fictional')
+await expectRows('the requester sees their proposed update', U.para, `select * from public.crm_updates where id='${p8a.upd}' and status='pending_approval'`, 1)
+await expectRows('a member without access does not', U.member, `select * from public.crm_updates`, 0)
+await expectRows('another organization does not', U.otherOrgAdmin, `select * from public.crm_updates where organization_id='${ORG}'`, 0)
+await expectDenied('the requester cannot approve their own Salesforce update', U.para, `update public.approvals set status='approved' where id='${p8a.appr}'`)
+await expectDenied('the approval payload cannot be edited', U.atty, `update public.approvals set payload='{"object":"Lead"}' where id='${p8a.appr}'`)
+await db.query('delete from net.calls')
+await expectAllowed('an attorney approves it', U.atty, `update public.approvals set status='approved' where id='${p8a.appr}'`)
+await expectRows('approval queues the update for the worker', U.para, `select * from public.crm_updates where id='${p8a.upd}' and status='queued' and next_attempt_at is not null`, 1)
+const p8k = await db.query('select count(*)::int n from net.calls')
+p8k.rows[0].n >= 1 ? ok('approval wakes the worker') : bad('worker not woken')
+const p8claim = await db.query('select * from private.crm_claim_updates(5)')
+p8claim.rows.length === 1 && p8claim.rows[0].status === 'applying' && p8claim.rows[0].attempts === 1 ? ok('the worker claims it with a lease') : bad('claim', p8claim.rows)
+const p8again = await db.query('select * from private.crm_claim_updates(5)')
+p8again.rows.length === 0 ? ok('a leased update is not claimed twice') : bad('double claim')
+const p8b = await p8Propose('John Fictional')
+await expectAllowed('an attorney rejects another', U.atty, `update public.approvals set status='rejected' where id='${p8b.appr}'`)
+await expectRows('rejection closes it without writing', U.para, `select * from public.crm_updates where id='${p8b.upd}' and status='rejected'`, 1)
+const p8d = await p8Propose('Ana Fictional')
+await expectAllowed('the requester withdraws a third', U.para, `update public.approvals set status='cancelled' where id='${p8d.appr}'`)
+await expectRows('withdrawal cancels it', U.para, `select * from public.crm_updates where id='${p8d.upd}' and status='cancelled'`, 1)
+await db.query(`insert into public.integration_logs (organization_id, connection_id, integration_key, user_id, action, status) values ($1,$2,'salesforce',$3,'search','succeeded'), ($1,$2,'salesforce',$4,'list','succeeded')`, [ORG, SFC, U.para, U.atty])
+await expectRows('members see only their own Salesforce calls', U.para, `select * from public.integration_logs where organization_id='${ORG}'`, 1)
+await expectRows('integration managers see all of them', U.itAdmin, `select * from public.integration_logs where organization_id='${ORG}'`, 2)
+await expectRows('another organization sees none', U.otherOrgAdmin, `select * from public.integration_logs where organization_id='${ORG}'`, 0)
+await db.query(`update public.integration_connections set last_health_check_at = now() - interval '1 hour' where id=$1`, [SFC])
+await db.query('delete from public.agent_executions where status in (\'queued\',\'running\')').catch(() => {})
+await db.query(`update public.crm_updates set status='applied', lease_expires_at=null where id=$1`, [p8a.upd])
+await db.query('delete from net.calls')
+await db.query('select private.kick_agent_worker_if_due()')
+const p8h = await db.query('select count(*)::int n from net.calls')
+p8h.rows[0].n === 1 ? ok('a stale health check wakes the worker') : bad('health check not due', p8h.rows[0])
+
+console.log('\nGmail integration')
+await expectRows('paralegals may send email by default', U.para, `select * from public.role_permissions where organization_id='${ORG}' and role='paralegal' and permission='email.send'`, 1)
+await expectRows('plain members may not', U.member, `select * from public.role_permissions where organization_id='${ORG}' and role='member' and permission='email.send'`, 0)
+await expectDenied('users cannot create a Gmail connection directly', U.para, `insert into public.email_connections (organization_id, user_id, email_address, status) values ('${ORG}','${U.para}','para@gmail.example','connected')`)
+const gc = await db.query(`insert into public.email_connections (organization_id, user_id, email_address, google_subject, scopes, status, connected_at)
+  values ($1,$2,'para.gmail@example.com','g-123','{openid,email,https://www.googleapis.com/auth/gmail.send}','connected',now()) returning id`, [ORG, U.para])
+const GC = gc.rows[0].id
+await db.query(`insert into private.email_connection_tokens (connection_id, refresh_token) values ($1,'v1:abcd1234:iv:ciphertext')`, [GC])
+await expectDenied('users cannot change their connection (status/email)', U.para, `update public.email_connections set email_address='ceo@example.com' where id='${GC}'`)
+await expectDenied('users cannot read encrypted refresh tokens', U.para, 'select * from private.email_connection_tokens')
+await expectDenied('nor OAuth states, PKCE verifiers or nonces', U.para, 'select * from private.gmail_oauth_states')
+await expectDenied('users cannot claim sends', U.para, 'select * from private.email_claim_sends(5)')
+await expectDenied('users cannot write the email log', U.para, `insert into public.email_logs (organization_id, user_id, event, status) values ('${ORG}','${U.para}','send','succeeded')`)
+await expectRows('members see their own Gmail connection', U.para, `select * from public.email_connections where id='${GC}'`, 1)
+await expectRows("other members do not see someone else's", U.atty, `select * from public.email_connections where id='${GC}'`, 0)
+await expectRows('integration admins see the organization connections', U.itAdmin, `select * from public.email_connections where id='${GC}'`, 1)
+await expectRows('another organization does not', U.otherOrgAdmin, `select * from public.email_connections`, 0)
+
+const gdoc = await db.query(`insert into public.documents (organization_id, case_id, title, file_name, mime_type, size_bytes, storage_bucket, storage_path)
+  values ($1,$2,'Repair order','repair-order.pdf','application/pdf',2048,'legal-documents',$3) returning id`, [ORG, C1, `${ORG}/${C1}/gmail-ro.pdf`])
+const GDOC = gdoc.rows[0].id
+const gdoc2 = await db.query(`insert into public.documents (organization_id, case_id, title, file_name, size_bytes, storage_bucket, storage_path)
+  values ($1,$2,'Other case file','memo.pdf',100,'legal-documents',$3) returning id`, [ORG, C2, `${ORG}/${C2}/gmail-memo.pdf`])
+const ge = await expectAllowed('paralegal composes a Gmail email (server fields spoofed)', U.para,
+  `insert into public.communications (case_id, subject, body, to_address, cc_address, bcc_address, send_via, from_address, sender_connection_id, external_message_id, sent_at, attachments, idempotency_key)
+   values ('${C1}','Service records','Please send your records','client@example.com','co@example.com','file@example.com','gmail','ceo@example.com','${GC}','forged-id',now(),'[{"document_id":"${GDOC}"}]','compose-0000000000000001')
+   returning id, from_address, sender_connection_id, external_message_id, sent_at, attachments`)
+const GM = ge?.rows[0]
+GM && GM.from_address === null && GM.sender_connection_id === null && GM.external_message_id === null && GM.sent_at === null
+  ? ok('sender, Gmail id and sent time cannot be set by the client') : bad('spoofed server fields kept', GM)
+GM && GM.attachments.length === 1 && GM.attachments[0].storage_path === `${ORG}/${C1}/gmail-ro.pdf` && GM.attachments[0].size_bytes === 2048
+  ? ok('attachments are fixed as snapshots of case documents') : bad('attachment snapshot', GM?.attachments)
+await expectDenied('a double-submitted compose is rejected (idempotency key)', U.para,
+  `insert into public.communications (case_id, subject, to_address, send_via, idempotency_key) values ('${C1}','Service records','client@example.com','gmail','compose-0000000000000001')`)
+await expectDenied('attachments from another case are refused', U.para,
+  `insert into public.communications (case_id, subject, to_address, send_via, attachments) values ('${C1}','x','client@example.com','gmail','[{"document_id":"${gdoc2.rows[0].id}"}]')`)
+await expectDenied('documents without a stored file cannot be attached', U.para,
+  `insert into public.communications (case_id, subject, to_address, send_via, attachments) values ('${C1}','x','client@example.com','gmail','["${D1}"]')`)
+await expectDenied('Gmail messages must be outbound email', U.para,
+  `insert into public.communications (case_id, subject, to_address, send_via, channel) values ('${C1}','x','+15550100','gmail','sms')`)
+await expectDenied("another case editor cannot change the author's Gmail email", U.atty, `update public.communications set to_address='attacker@example.com' where id='${GM?.id}'`)
+await expectDenied("nor submit it from the author's mailbox", U.atty, `update public.communications set status='pending_approval' where id='${GM?.id}'`)
+await expectDenied('a client cannot set status sent', U.para, `update public.communications set status='sent' where id='${GM?.id}'`)
+const ie = await expectAllowed('an attorney without Gmail drafts an email', U.atty, `insert into public.communications (case_id, subject, to_address, send_via) values ('${C1}','Intro','client@example.com','gmail') returning id`)
+await expectDenied('approval cannot be requested without a connected Gmail', U.atty, `update public.communications set status='pending_approval' where id='${ie?.rows[0].id}'`)
+
+await db.query('delete from net.calls')
+const gr = await expectAllowed('the author requests approval', U.para, `update public.communications set status='pending_approval' where id='${GM?.id}' returning approval_id, from_address, sender_connection_id`)
+const GA = gr?.rows[0]?.approval_id
+gr?.rows[0]?.from_address === 'para.gmail@example.com' && gr?.rows[0]?.sender_connection_id === GC
+  ? ok("the sender is the author's own connected Gmail") : bad('sender', gr?.rows[0])
+const gap = await db.query(`select kind, risk_level, payload from public.approvals where id=$1`, [GA])
+const gp = gap.rows[0]
+gp?.risk_level === 'high' && gp.payload.cc === 'co@example.com' && gp.payload.bcc === 'file@example.com' && gp.payload.from === 'para.gmail@example.com'
+  && gp.payload.send_via === 'gmail' && gp.payload.attachments.length === 1 && gp.payload.attachments[0].file_name === 'repair-order.pdf'
+  ? ok('the approval shows sender, Cc, Bcc and attachments, as high risk') : bad('approval payload', gp)
+await expectDenied('Cc is locked while approval is pending', U.para, `update public.communications set cc_address='extra@example.com' where id='${GM?.id}'`)
+await expectDenied('attachments are locked too', U.para, `update public.communications set attachments='[]' where id='${GM?.id}'`)
+await expectDenied('the author cannot approve their own email', U.para, `update public.approvals set status='approved' where id='${GA}'`)
+await expectDenied('a member without approvals.decide cannot approve', U.member, `update public.approvals set status='approved' where id='${GA}'`)
+await expectAllowed('an attorney approves it', U.atty, `update public.approvals set status='approved' where id='${GA}'`)
+await expectRows('approval queues the email for sending', U.para, `select * from public.communications where id='${GM?.id}' and status='approved' and next_attempt_at is not null`, 1)
+const gk = await db.query('select count(*)::int n from net.calls')
+gk.rows[0].n >= 1 ? ok('approval wakes the sender') : bad('worker not woken for email')
+await expectDenied('the author cannot mark it sent', U.para, `update public.communications set status='sent' where id='${GM?.id}'`)
+const gc1 = await db.query('select id, status, send_attempts from private.email_claim_sends(5)')
+gc1.rows.length === 1 && gc1.rows[0].status === 'sending' && gc1.rows[0].send_attempts === 1 ? ok('the sender claims it once') : bad('claim', gc1.rows)
+const gc2 = await db.query('select id from private.email_claim_sends(5)')
+gc2.rows.length === 0 ? ok('a message being sent is not claimed twice') : bad('double claim', gc2.rows)
+await expectDenied('a message being sent cannot be withdrawn', U.para, `update public.communications set status='draft' where id='${GM?.id}'`)
+await db.query(`update public.communications set lease_expires_at = now() - interval '1 minute' where id=$1`, [GM?.id])
+const gc3 = await db.query('select id from private.email_claim_sends(5)')
+const gst = await db.query('select status, send_result_unknown from public.communications where id=$1', [GM?.id])
+gc3.rows.length === 0 && gst.rows[0].status === 'failed' && gst.rows[0].send_result_unknown === true
+  ? ok('a send with an unknown result is failed, never resent automatically') : bad('stale send', { claimed: gc3.rows, row: gst.rows[0] })
+await expectAllowed('the author edits the failed email', U.para, `update public.communications set body='Please send your service records' where id='${GM?.id}'`)
+await expectRows('editing needs a fresh approval', U.para, `select * from public.communications where id='${GM?.id}' and status='draft' and approval_id is null and send_result_unknown = false`, 1)
+
+await db.query(`insert into public.email_logs (organization_id, user_id, connection_id, communication_id, event, status, gmail_message_id)
+  values ($1,$2,$3,$4,'send','succeeded','18c0ffee'), ($1,$5,null,null,'connected','succeeded',null)`, [ORG, U.para, GC, GM?.id, U.atty])
+await expectRows('members see only their own email log', U.para, `select * from public.email_logs where organization_id='${ORG}'`, 1)
+await expectRows('integration admins see all of it', U.itAdmin, `select * from public.email_logs where organization_id='${ORG}'`, 2)
+await expectRows('another organization sees none', U.otherOrgAdmin, `select * from public.email_logs where organization_id='${ORG}'`, 0)
+
+console.log('\nPhase 12: owner self-approval & website inquiries RLS')
+const oa = await expectAllowed('owner drafts an approval request', U.owner,
+  `insert into public.approvals (organization_id, case_id, kind, title, risk_level) values ('${ORG}','${C1}','agent_action','Owner check','low') returning id`)
+await expectAllowed('owner can approve own request', U.owner, `update public.approvals set status='approved' where id='${oa?.rows[0].id}'`)
+
+const wi = await expectAllowed('org member creates website inquiry', U.para,
+  `insert into public.website_inquiries (organization_id, first_name, last_name, phone, email, consultation_type, message)
+   values ('${ORG}','Test','Lead','555-0199','lead@example.test','lemon_law_review','Check engine light recurring') returning id`)
+const WI1 = wi?.rows[0]?.id
+await expectRows('org member reads own org website inquiries', U.atty, `select * from public.website_inquiries where id='${WI1}'`, 1)
+await expectAllowed('org member updates inquiry CRM stage', U.para, `update public.website_inquiries set status='qualified', notes='Called client' where id='${WI1}'`)
+await expectRows('outsider sees no website inquiries', U.outsider, `select * from public.website_inquiries where id='${WI1}'`, 0)
+await expectRows('other org admin sees no website inquiries', U.otherOrgAdmin, `select * from public.website_inquiries where id='${WI1}'`, 0)
+await expectDenied('other org admin cannot update website inquiry', U.otherOrgAdmin, `update public.website_inquiries set status='archived' where id='${WI1}'`)
+await expectDenied('outsider cannot insert website inquiry into org', U.outsider,
+  `insert into public.website_inquiries (organization_id, first_name, last_name, consultation_type, message) values ('${ORG}','Bad','Actor','other_consultation','Spam')`)
+
+console.log('\nCompany Knowledge Base')
+const kb = await db.query(`select public from storage.buckets where id='firm-knowledge'`)
+kb.rows[0]?.public === false ? ok('knowledge bucket is private') : bad('knowledge bucket', kb.rows)
+const kp = `${ORG}/policy-intake.pdf`
+await expectAllowed('a knowledge manager uploads a file', U.admin, `insert into storage.objects (bucket_id, name) values ('firm-knowledge', $1)`, [kp])
+await expectDenied('a paralegal (view only) cannot upload', U.para, `insert into storage.objects (bucket_id, name) values ('firm-knowledge', $1)`, [`${ORG}/x.pdf`])
+await expectDenied('no upload into another organization', U.admin, `insert into storage.objects (bucket_id, name) values ('firm-knowledge', $1)`, [`${ORG2}/x.pdf`])
+await expectDenied('nested or malformed paths are refused', U.admin, `insert into storage.objects (bucket_id, name) values ('firm-knowledge', $1)`, [`${ORG}/a/b.pdf`])
+await expectRows('members with knowledge.view can read knowledge files', U.para, `select * from storage.objects where bucket_id='firm-knowledge'`, 1)
+await expectRows('another organization cannot', U.otherOrgAdmin, `select * from storage.objects where bucket_id='firm-knowledge'`, 0)
+await expectRows('outsiders cannot', U.outsider, `select * from storage.objects where bucket_id='firm-knowledge'`, 0)
+await expectDenied('knowledge files cannot be overwritten or moved', U.admin, `update storage.objects set name=$2 where name=$1`, [kp, `${ORG}/swapped.pdf`])
+await expectDenied('view-only members cannot delete knowledge files', U.para, `delete from storage.objects where name=$1`, [kp])
+
+const kd1 = await expectAllowed('a knowledge manager adds a policy file entry', U.admin, `insert into public.documents (organization_id, title, kind, category, storage_bucket, storage_path, file_name, size_bytes, source)
+  values ('${ORG}','Intake policy','knowledge','Firm policies','firm-knowledge','${kp}','policy-intake.pdf',1200,'upload') returning id`)
+await expectAllowed('a knowledge manager writes a guideline as text', U.admin, `insert into public.documents (organization_id, title, kind, category, content, source)
+  values ('${ORG}','Client call guideline','knowledge','Guidelines','Return client calls within one business day.','manual') returning id`)
+await expectAllowed('a knowledge manager adds a link', U.admin, `insert into public.documents (organization_id, title, kind, content, source, source_url)
+  values ('${ORG}','DMV lemon law page','knowledge','Text of the page','link','https://www.dmv.ca.gov/portal/lemon-law') returning id`)
+await expectDenied('links must be http(s)', U.admin, `insert into public.documents (organization_id, title, kind, source, source_url) values ('${ORG}','x','knowledge','link','javascript:alert(1)')`)
+await expectDenied('a paralegal cannot add knowledge', U.para, `insert into public.documents (organization_id, title, kind, content, source) values ('${ORG}','x','knowledge','y','manual')`)
+await expectDenied('knowledge files cannot point at another organization', U.admin, `insert into public.documents (organization_id, title, kind, storage_bucket, storage_path) values ('${ORG}','x','knowledge','firm-knowledge','${ORG2}/x.pdf')`)
+await expectDenied('knowledge files cannot belong to a case', U.admin, `insert into public.documents (organization_id, case_id, title, storage_bucket, storage_path) values ('${ORG}','${C1}','x','firm-knowledge','${ORG}/y.pdf')`)
+await expectDenied('documents cannot name an unknown bucket (server reads files)', U.admin, `insert into public.documents (organization_id, title, kind, storage_bucket, storage_path) values ('${ORG}','x','knowledge','other-bucket','${ORG}/z.pdf')`)
+await expectRows('every member with knowledge.view reads the knowledge base', U.para, `select * from public.documents where organization_id='${ORG}' and kind='knowledge' and case_id is null and source in ('manual','link')`, 2)
+await expectRows('a removed member reads none of it', U.member, `select * from public.documents where organization_id='${ORG}' and kind='knowledge'`, 0)
+await expectRows('another organization reads none of it', U.otherOrgAdmin, `select * from public.documents where organization_id='${ORG}' and kind='knowledge'`, 0)
+await db.query(`insert into public.document_chunks (organization_id, document_id, case_id, chunk_index, content) values ($1,$2,null,0,'Intake policy text')`, [ORG, kd1?.rows[0].id])
+await expectRows('AI search (as a member) can see knowledge chunks', U.para, `select * from public.document_chunks where document_id='${kd1?.rows[0].id}'`, 1)
+await expectRows('another organization cannot', U.otherOrgAdmin, `select * from public.document_chunks where document_id='${kd1?.rows[0].id}'`, 0)
+await expectDenied('view-only members cannot delete knowledge', U.para, `delete from public.documents where id=$1`, [kd1?.rows[0].id])
+await expectAllowed('a knowledge manager removes an entry', U.admin, `delete from public.documents where id=$1`, [kd1?.rows[0].id])
+await expectRows('its AI chunks go with it', U.admin, `select * from public.document_chunks where document_id='${kd1?.rows[0].id}'`, 0)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

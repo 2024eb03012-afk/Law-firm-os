@@ -14,6 +14,7 @@ export type RecordStatus = Enums<'record_status'>
 export type CaseMemberRole = Enums<'case_member_role'>
 export type CaseStatus = Enums<'case_status'>
 export type CasePriority = Enums<'case_priority'>
+export type TaskStatus = Enums<'task_status'>
 
 export type Organization = Tables<'organizations'>
 export type Department = Tables<'departments'>

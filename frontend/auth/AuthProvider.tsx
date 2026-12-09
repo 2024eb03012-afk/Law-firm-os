@@ -17,6 +17,7 @@ import {
 } from '../services/supabase.service'
 import type { Organization, Profile } from '../types/database.types'
 import { clearBackendCache } from '../hooks/useBackendHook'
+import { setDataOrganization } from '../lib/live'
 
 export type AuthStatus = 'disabled' | 'loading' | 'signed_out' | 'signed_in'
 
@@ -138,6 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [activeMemberships, activeOrgId],
   )
   const activeOrganization = activeMembership?.organization ?? null
+  // Data services scope every query to this organization (RLS still applies).
+  setDataOrganization(activeOrganization?.id ?? null)
   const isOrgAdmin = activeMembership?.role === 'owner' || activeMembership?.role === 'admin'
   const hasWorkspaceAccess = profile?.status === 'active' && activeMemberships.length > 0
 

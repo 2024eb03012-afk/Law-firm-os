@@ -10,9 +10,20 @@ import { Badge } from '../../lib/shadcn/badge'
 import { toast } from '../../lib/shadcn/sonner'
 import { StatusBadge, docStatusTone, priorityTone, EmptyState } from '../../components/ui-bits'
 import { DOC_STATUS_LABELS, PRIORITY_LABELS, formatBytes, formatDate, titleize } from '../../lib/domain'
-import type { CaseDetail, DocumentRow } from '../../lib/api-types'
+import type { CaseDetail, DocumentRow, Id } from '../../lib/api-types'
 import { useCreateDocument, useUpdateDocument } from '../../hooks/backend/documents'
 import { useCreateTask, useUpdateTask } from '../../hooks/backend/tasks'
+import { LIVE_DATA } from '../../lib/live'
+import { Info } from 'lucide-react'
+
+function PhaseNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-1 items-start gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-3 text-[13px] leading-5 text-body-foreground">
+      <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+      <p>{children}</p>
+    </div>
+  )
+}
 
 const CATEGORIES = ['Repair Orders', 'Purchase Agreements', 'Warranty Documents', 'Client Correspondence', 'Inspection Reports', 'Evidence Photos', 'Other']
 
@@ -20,7 +31,9 @@ export function DocumentsTab({ detail, onChanged }: { detail: CaseDetail; onChan
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [category, setCategory] = useState('Other')
-  const [fileMeta, setFileMeta] = useState<{ name: string; size: number } | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [busyId, setBusyId] = useState<Id | null>(null)
+  const fileMeta = file ? { name: file.name, size: file.size } : null
   const createDoc = useCreateDocument()
   const updateDoc = useUpdateDocument()
 
@@ -30,25 +43,32 @@ export function DocumentsTab({ detail, onChanged }: { detail: CaseDetail; onChan
       toast.error('Choose a file or enter a document name')
       return
     }
-    const res = await createDoc.trigger({ caseId: detail.case.id, name: finalName, category, fileSize: fileMeta?.size })
+    if (LIVE_DATA && !file) {
+      toast.error('Choose a file to upload')
+      return
+    }
+    const res = await createDoc.trigger({ caseId: detail.case.id, name: finalName, category, fileSize: fileMeta?.size, ...(LIVE_DATA ? { file } : {}) })
     if (res.error) {
       toast.error(String(res.error))
       return
     }
-    toast.success('Document uploaded — processing simulated (demo)')
+    toast.success(LIVE_DATA ? (res.ingestNote ? String(res.ingestNote) : 'Uploaded and indexed for AI search') : 'Document uploaded — processing simulated (demo)')
     setOpen(false)
-    setName(''); setCategory('Other'); setFileMeta(null)
+    setName(''); setCategory('Other'); setFile(null)
     onChanged()
   }
 
-  const act = async (docId: number, action: string) => {
+  const act = async (docId: Id, action: string) => {
+    setBusyId(docId)
+    if (LIVE_DATA && action !== 'reprocess') toast.info('Claude is reading the document. This usually takes about a minute.')
     const res = await updateDoc.trigger({ documentId: docId, action })
+    setBusyId(null)
     if (res.error) { toast.error(String(res.error)); return }
-    toast.success('Processing step completed (simulated in demo)')
+    toast.success(LIVE_DATA ? (action === 'reprocess' ? 'Text extraction finished' : 'Extraction saved to the document') : 'Processing step completed (simulated in demo)')
     onChanged()
   }
 
-  const setReview = async (docId: number, status: string) => {
+  const setReview = async (docId: Id, status: string) => {
     const res = await updateDoc.trigger({ documentId: docId, action: 'set_review_status', reviewStatus: status })
     if (res.error) { toast.error(String(res.error)); return }
     toast.success(`Review status set to ${titleize(status)}`)
@@ -57,7 +77,10 @@ export function DocumentsTab({ detail, onChanged }: { detail: CaseDetail; onChan
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-start justify-end gap-3">
+        {LIVE_DATA ? (
+          <PhaseNote>Files are stored privately on this matter. Process indexes the text so Claude can read and cite it; Extract details runs the document agent and saves dates, parties and amounts for review.</PhaseNote>
+        ) : null}
         <Button size="sm" onClick={() => setOpen(true)}>Upload document</Button>
       </div>
       {detail.documents.length === 0 ? (
@@ -77,7 +100,12 @@ export function DocumentsTab({ detail, onChanged }: { detail: CaseDetail; onChan
                   {d.extracted_info ? <p className="mt-1 text-xs text-muted-foreground">{d.extracted_info}</p> : null}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => act(d.id, 'reprocess')}>Process</Button>
+                  <Button variant="outline" size="sm" className="h-7 text-xs" disabled={busyId === d.id} onClick={() => act(d.id, 'reprocess')}>Process</Button>
+                  {LIVE_DATA && d.processing_status === 'processed' ? (
+                    <Button variant="outline" size="sm" className="h-7 text-xs" disabled={busyId === d.id} onClick={() => act(d.id, 'summarize')}>
+                      {busyId === d.id ? 'Reading…' : 'Extract details'}
+                    </Button>
+                  ) : null}
                   <Select value={d.review_status} onValueChange={(v) => setReview(d.id, v)}>
                     <SelectTrigger className="h-7 w-28 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -99,17 +127,14 @@ export function DocumentsTab({ detail, onChanged }: { detail: CaseDetail; onChan
         <DialogContent className="bg-popover max-w-md">
           <DialogHeader>
             <DialogTitle>Upload document</DialogTitle>
-            <DialogDescription>Demo upload: the file name and type are recorded and processing is simulated. File contents are not persisted.</DialogDescription>
+            <DialogDescription>{LIVE_DATA ? 'The file is stored privately on this matter and its text is indexed for AI search.' : 'Demo upload: the file name and type are recorded and processing is simulated. File contents are not persisted.'}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
               <Label htmlFor="docfile">File</Label>
               <Input
                 id="docfile" type="file" accept=".pdf,.docx,.txt,.csv,image/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  setFileMeta(f ? { name: f.name, size: f.size } : null)
-                }}
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 className="file:text-primary"
               />
             </div>
@@ -127,7 +152,7 @@ export function DocumentsTab({ detail, onChanged }: { detail: CaseDetail; onChan
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={upload} disabled={createDoc.loading}>Upload</Button>
+            <Button onClick={upload} disabled={createDoc.loading}>{createDoc.loading ? 'Uploading…' : 'Upload'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -182,7 +207,7 @@ export function TasksTab({ detail, onChanged }: { detail: CaseDetail; onChanged:
     onChanged()
   }
 
-  const setStatus = async (taskId: number, status: string) => {
+  const setStatus = async (taskId: Id, status: string) => {
     const res = await updateTask.trigger({ taskId, status })
     if (res.error) { toast.error(String(res.error)); return }
     onChanged()
@@ -235,7 +260,17 @@ export function TasksTab({ detail, onChanged }: { detail: CaseDetail; onChanged:
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label htmlFor="taskAssigned">Assign to</Label>
-                <Input id="taskAssigned" value={assigned} onChange={(e) => setAssigned(e.target.value)} placeholder="Team member" />
+                {detail.assignees ? (
+                  <Select value={assigned || 'none'} onValueChange={(v) => setAssigned(v === 'none' ? '' : v)}>
+                    <SelectTrigger id="taskAssigned"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Unassigned</SelectItem>
+                      {detail.assignees.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input id="taskAssigned" value={assigned} onChange={(e) => setAssigned(e.target.value)} placeholder="Team member" />
+                )}
               </div>
               <div className="grid gap-2">
                 <Label>Priority</Label>

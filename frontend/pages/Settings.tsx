@@ -1,4 +1,6 @@
 // Settings: workspace users, roles, governance and data-retention posture.
+import { LIVE_DATA } from '../lib/live'
+import { Link } from 'react-router-dom'
 import { useEffect } from 'react'
 import { ShieldCheck, Database, Lock, Check, Users, Scale, KeyRound } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '../lib/shadcn/card'
@@ -34,15 +36,21 @@ export default function Settings() {
         title="Settings"
         subtitle="Workspace users, role-based access, and governance posture for the demo environment."
       />
-      <DemoNotice>
-        Role-based access is enforced in backend functions (e.g. only admins delete cases; only attorneys resolve approvals). Org users not present in the fictional users table receive admin access for the demo.
-      </DemoNotice>
+      {LIVE_DATA ? (
+        <DemoNotice title="Access is enforced by the database">
+          Each member's role and permissions come from your organization. Owners and admins change them in <Link to="/team" className="font-medium text-gold-ink hover:underline">Team &amp; Access</Link>.
+        </DemoNotice>
+      ) : (
+        <DemoNotice>
+          Role-based access is enforced in backend functions (e.g. only admins delete cases; only attorneys resolve approvals). Org users not present in the fictional users table receive admin access for the demo.
+        </DemoNotice>
+      )}
       <ErrorBlock message={users.error} />
 
       <StatStrip
         className="mb-6 grid-cols-1 sm:grid-cols-3"
         items={[
-          { label: 'Users', value: rows.length, hint: 'Fictional demo team', icon: <Users /> },
+          { label: 'Users', value: rows.length, hint: LIVE_DATA ? 'Members of your organization' : 'Fictional demo team', icon: <Users /> },
           { label: 'Attorneys', value: rows.filter((r) => r.role === 'attorney' || r.role === 'admin').length, hint: 'Can resolve approvals', icon: <Scale /> },
           { label: 'Roles', value: 4, hint: 'Admin, attorney, paralegal, ops', icon: <KeyRound /> },
         ]}
@@ -79,7 +87,7 @@ export default function Settings() {
         </Card>
 
         <div className="space-y-4">
-          <Card>
+          {LIVE_DATA ? null : (<Card>
             <CardHeader className="pb-4"><CardTitle>Role permission matrix</CardTitle></CardHeader>
             <CardContent className="px-0">
               <Table>
@@ -105,7 +113,7 @@ export default function Settings() {
                 </TableBody>
               </Table>
             </CardContent>
-          </Card>
+          </Card>)}
 
           <Card>
             <CardHeader className="pb-4"><CardTitle>Governance & data handling</CardTitle></CardHeader>

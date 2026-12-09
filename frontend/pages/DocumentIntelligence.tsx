@@ -1,4 +1,6 @@
-// Document Intelligence: upload, classify, extract (simulated), review, and manage documents.
+// Document Intelligence: upload, classify, extract, review, and manage documents.
+// Demo mode simulates extraction; live mode stores the file, indexes its text
+// and runs the document agent.
 import { useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import {
@@ -17,8 +19,9 @@ import { DataTable } from '../components/DataTable'
 import { PageHeader, StatusBadge, docStatusTone, DemoNotice, StatStrip, FilterPills, IconTile } from '../components/ui-bits'
 import { useListDocuments, useCreateDocument, useUpdateDocument } from '../hooks/backend/documents'
 import { useListCases } from '../hooks/backend/cases'
-import type { DocumentRow, CaseListResult, CaseListRow } from '../lib/api-types'
+import type { Id, DocumentRow, CaseListResult, CaseListRow } from '../lib/api-types'
 import { DOC_STATUS_LABELS, formatBytes, formatDate, titleize } from '../lib/domain'
+import { LIVE_DATA, asId } from '../lib/live'
 
 const CATEGORY_ICONS: Record<string, typeof Folder> = {
   'Repair Orders': Wrench,
@@ -55,8 +58,9 @@ export default function DocumentIntelligence() {
   const [caseId, setCaseId] = useState('')
   const [name, setName] = useState('')
   const [cat, setCat] = useState('Other')
-  const [fileMeta, setFileMeta] = useState<{ name: string; size: number } | null>(null)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const fileMeta = file ? { name: file.name, size: file.size } : null
+  const [busyId, setBusyId] = useState<Id | null>(null)
   const [quick, setQuick] = useState<Quick>('all')
 
   const load = () => docs.trigger({ status: status === 'all' ? undefined : status, category: category === 'all' ? undefined : category })
@@ -74,23 +78,25 @@ export default function DocumentIntelligence() {
     const finalName = name.trim() || fileMeta?.name
     if (!caseId) { toast.error('Select a case'); return }
     if (!finalName) { toast.error('Choose a file or enter a name'); return }
-    const res = await createDoc.trigger({ caseId: Number(caseId), name: finalName, category: cat, fileSize: fileMeta?.size })
+    if (LIVE_DATA && !file) { toast.error('Choose a file to upload'); return }
+    const res = await createDoc.trigger({ caseId: asId(caseId), name: finalName, category: cat, fileSize: fileMeta?.size, ...(LIVE_DATA ? { file } : {}) })
     if (res.error) { toast.error(String(res.error)); return }
-    toast.success('Upload registered — extraction simulated for the demo')
-    setUploadOpen(false); setCaseId(''); setName(''); setCat('Other'); setFileMeta(null)
+    toast.success(LIVE_DATA ? (res.ingestNote ? String(res.ingestNote) : 'Uploaded and indexed for AI search') : 'Upload registered — extraction simulated for the demo')
+    setUploadOpen(false); setCaseId(''); setName(''); setCat('Other'); setFile(null)
     load()
   }
 
-  const runAction = async (docId: number, action: string) => {
+  const runAction = async (docId: Id, action: string) => {
     setBusyId(docId)
+    if (LIVE_DATA && action !== 'reprocess') toast.info('Claude is reading the document. This usually takes about a minute.')
     const res = await updateDoc.trigger({ documentId: docId, action })
     setBusyId(null)
     if (res.error) { toast.error(String(res.error)); return }
-    toast.success(`${titleize(action)} complete (simulated)`)
+    toast.success(LIVE_DATA ? (action === 'reprocess' ? 'Text extraction finished' : 'Extraction saved to the document') : `${titleize(action)} complete (simulated)`)
     load()
   }
 
-  const runReview = async (docId: number, reviewStatus: string) => {
+  const runReview = async (docId: Id, reviewStatus: string) => {
     setBusyId(docId)
     const res = await updateDoc.trigger({ documentId: docId, action: 'set_review_status', reviewStatus })
     setBusyId(null)
@@ -187,18 +193,24 @@ export default function DocumentIntelligence() {
       <PageHeader
         title="Document Intelligence"
         art
-        subtitle="Upload, classify, and extract information from case documents. Extraction steps are clearly labeled simulations until a document AI service is connected."
+        subtitle={LIVE_DATA ? 'Upload, classify, and extract information from case documents. Files are stored privately and indexed so Claude can read and cite them.' : 'Upload, classify, and extract information from case documents. Extraction steps are clearly labeled simulations until a document AI service is connected.'}
         actions={<Button onClick={() => setUploadOpen(true)}><Upload className="h-4 w-4" /> Upload document</Button>}
       />
-      <DemoNotice>
-        Supported demo types: PDF, DOCX, TXT, CSV, images. No OCR or extraction service is connected in this demo, so all extraction results are simulated and labeled as such. File contents are not persisted.
-      </DemoNotice>
+      {LIVE_DATA ? (
+        <DemoNotice title="How processing works">
+          Files are stored in private storage with no public links. Process extracts and indexes the text of PDF, DOCX, TXT and CSV files; Claude reads images and scanned PDFs. A file with no readable text is marked Needs Review. Summarize, Extract and Classify run the document agent once and save its summary, dates, parties and amounts to the document. AI extraction is a starting point for review, not a finding.
+        </DemoNotice>
+      ) : (
+        <DemoNotice>
+          Supported demo types: PDF, DOCX, TXT, CSV, images. No OCR or extraction service is connected in this demo, so all extraction results are simulated and labeled as such. File contents are not persisted.
+        </DemoNotice>
+      )}
 
       <StatStrip
         className="mb-6 sm:grid-cols-2 xl:grid-cols-4"
         items={[
           { label: 'Documents', value: rows.length, hint: 'In current filter', icon: <Files /> },
-          { label: 'Processed', value: processedCount, hint: 'Extraction complete (simulated)', icon: <FileCheck2 /> },
+          { label: 'Processed', value: processedCount, hint: LIVE_DATA ? 'Text indexed for AI search' : 'Extraction complete (simulated)', icon: <FileCheck2 /> },
           { label: 'Needs attention', value: needsReview, hint: 'Needs review or unreviewed', icon: <FileWarning />, emphasis: needsReview > 0 },
           { label: 'Categories', value: CATEGORIES.length, hint: 'Supported groupings', icon: <FolderTree /> },
         ]}
@@ -242,7 +254,7 @@ export default function DocumentIntelligence() {
         <DialogContent className="bg-popover max-w-md">
           <DialogHeader>
             <DialogTitle>Upload document</DialogTitle>
-            <DialogDescription>Demo mode: the file name, type, and size are recorded; processing is simulated.</DialogDescription>
+            <DialogDescription>{LIVE_DATA ? 'The file is stored privately on the matter and its text is indexed for AI search.' : 'Demo mode: the file name, type, and size are recorded; processing is simulated.'}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
@@ -256,7 +268,7 @@ export default function DocumentIntelligence() {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="uploadFile">File</Label>
-              <Input id="uploadFile" type="file" accept=".pdf,.docx,.txt,.csv,image/*" onChange={(e) => { const f = e.target.files?.[0]; setFileMeta(f ? { name: f.name, size: f.size } : null) }} className="file:text-primary" />
+              <Input id="uploadFile" type="file" accept=".pdf,.docx,.txt,.csv,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="file:text-primary" />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="uploadName">Document name</Label>
@@ -272,7 +284,7 @@ export default function DocumentIntelligence() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
-            <Button onClick={upload} disabled={createDoc.loading}><CheckCheck className="h-4 w-4" /> Upload & process</Button>
+            <Button onClick={upload} disabled={createDoc.loading}><CheckCheck className="h-4 w-4" /> {createDoc.loading ? 'Uploading…' : 'Upload & process'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

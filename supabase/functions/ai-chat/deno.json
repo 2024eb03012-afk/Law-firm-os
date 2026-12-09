@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1.18.0",
+    "@google/genai": "npm:@google/genai@3.8.0",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.0",
+    "zod": "npm:zod@4.6.7",
+    "postgres": "npm:postgres@3.4.10",
+    "@modelcontextprotocol/sdk/": "npm:/@modelcontextprotocol/sdk@1.32.2/"
+  }
+}

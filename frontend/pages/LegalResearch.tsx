@@ -1,4 +1,5 @@
-// Legal Research Workspace — simulated demo results, clearly labeled.
+// Legal Research Workspace. Demo mode shows simulated structures; live mode
+// runs the Claude research agent, whose authorities are always unverified.
 import { useEffect, useState } from 'react'
 import { BookOpenText, Save } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '../lib/shadcn/card'
@@ -14,6 +15,7 @@ import { useGenerateResearch } from '../hooks/backend/ai'
 import { useListResearch } from '../hooks/backend/research'
 import type { CaseListResult, CaseListRow, ResearchResultData, ResearchRow } from '../lib/api-types'
 import { formatDateTime } from '../lib/domain'
+import { LIVE_DATA, asId } from '../lib/live'
 
 export default function LegalResearch() {
   const cases = useListCases({ cachePolicy: 'stale-while-revalidate' })
@@ -36,7 +38,7 @@ export default function LegalResearch() {
 
   const run = async () => {
     if (!query.trim()) { toast.error('Enter a research question'); return }
-    const res = await research.trigger({ query, jurisdiction, caseType, caseId: caseId ? Number(caseId) : undefined })
+    const res = await research.trigger({ query, jurisdiction, caseType, caseId: caseId && caseId !== 'none' ? asId(caseId) : undefined })
     if (res.error) { toast.error(String(res.error)); return }
     setResult(res.result as ResearchResultData)
     history.trigger({})
@@ -49,9 +51,15 @@ export default function LegalResearch() {
         art
         subtitle="Organize research questions by jurisdiction and case type. The workspace never fabricates statutes or citations."
       />
-      <DemoNotice title="No verified legal research provider is connected">
-        Results below are simulated placeholder structures (research topic areas and questions to investigate), not real statutes, regulations or case law. Attorneys must verify every authority through an approved research service. Simulated citations are never shown because none exist.
-      </DemoNotice>
+      {LIVE_DATA ? (
+        <DemoNotice title="No verified legal research provider is connected">
+          Claude answers from general legal knowledge and, when you link a case, that matter's records. Nothing here has been checked against a legal research database: treat every statute, regulation or case it names as something to verify, not as a citation. A run usually takes one to two minutes.
+        </DemoNotice>
+      ) : (
+        <DemoNotice title="No verified legal research provider is connected">
+          Results below are simulated placeholder structures (research topic areas and questions to investigate), not real statutes, regulations or case law. Attorneys must verify every authority through an approved research service. Simulated citations are never shown because none exist.
+        </DemoNotice>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
@@ -89,7 +97,7 @@ export default function LegalResearch() {
                 </div>
               </div>
               <Button onClick={run} disabled={research.loading} className="w-fit">
-                <BookOpenText className="h-4 w-4" /> {research.loading ? 'Researching…' : 'Run research'}
+                <BookOpenText className="h-4 w-4" /> {research.loading ? (LIVE_DATA ? 'Researching, about 1–2 min…' : 'Researching…') : 'Run research'}
               </Button>
             </CardContent>
           </Card>
@@ -105,6 +113,24 @@ export default function LegalResearch() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
+                {result.summary ? <p className="text-sm leading-6 text-body-foreground">{result.summary}</p> : null}
+                {result.findings && result.findings.length ? (
+                  <div>
+                    <div className="mb-2 text-[13px] font-medium text-muted-foreground">Findings</div>
+                    <div className="grid gap-2">
+                      {result.findings.map((f, i) => (
+                        <div key={i} className="rounded-md border border-border p-3">
+                          <div className="flex items-start gap-2">
+                            <StatusBadge label={`${f.confidence} confidence`} tone={f.confidence === 'high' ? 'green' : f.confidence === 'medium' ? 'blue' : 'amber'} className="shrink-0" />
+                            <span className="text-[13px] leading-5 text-foreground">{f.point}</span>
+                          </div>
+                          {f.sources.length ? <p className="mt-1 text-xs text-muted-foreground">Basis: {f.sources.join('; ')}</p> : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {result.simulated === false && result.topic_areas.length ? <div className="text-[13px] font-medium text-muted-foreground">Authorities to verify</div> : null}
                 <div className="grid gap-2">
                   {result.topic_areas.map((a, i) => (
                     <div key={i} className="rounded-md border border-border p-3">
@@ -114,7 +140,7 @@ export default function LegalResearch() {
                   ))}
                 </div>
                 <div>
-                  <div className="mb-1 text-[13px] font-medium text-muted-foreground">Suggested research questions</div>
+                  <div className="mb-1 text-[13px] font-medium text-muted-foreground">{result.simulated === false ? 'Open questions' : 'Suggested research questions'}</div>
                   <ul className="list-inside list-disc text-xs text-muted-foreground">
                     {result.suggested_research_questions.map((q, i) => <li key={i}>{q}</li>)}
                   </ul>
@@ -123,7 +149,7 @@ export default function LegalResearch() {
               </CardContent>
             </Card>
           ) : (
-            <EmptyState title="No active research" hint="Enter a research question to see the simulated structure." icon={<BookOpenText className="h-8 w-8" />} />
+             <EmptyState title="No active research" hint={LIVE_DATA ? 'Enter a research question. Link a case to ground the answer in its records.' : 'Enter a research question to see the simulated structure.'} icon={<BookOpenText className="h-8 w-8" />} />
           )}
         </div>
 
@@ -134,7 +160,7 @@ export default function LegalResearch() {
               <div key={h.id} className="rounded-md border border-border p-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-medium">{h.input_summary}</span>
-                  <StatusBadge label={h.simulated ? 'Simulated' : 'Recorded'} tone={h.simulated ? 'amber' : 'green'} className="shrink-0" />
+                  <StatusBadge label={h.simulated ? 'Simulated' : LIVE_DATA ? 'Unverified' : 'Recorded'} tone={h.simulated || LIVE_DATA ? 'amber' : 'green'} className="shrink-0" />
                 </div>
                 <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                   <span>{h.case_number ?? 'Unlinked'}</span>
@@ -146,7 +172,7 @@ export default function LegalResearch() {
         </Card>
       </div>
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-        <Save className="h-3 w-3" /> Linking research to a case records it in the case activity history and the research audit trail.
+        <Save className="h-3 w-3" /> {LIVE_DATA ? 'Every research run is kept in the history with the question asked and who asked it.' : 'Linking research to a case records it in the case activity history and the research audit trail.'}
       </div>
     </div>
   )

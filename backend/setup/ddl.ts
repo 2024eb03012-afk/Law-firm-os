@@ -1,4 +1,4 @@
-// Schema definition for Knight AI Workspace (fictional demo data platform)
+// Schema definition for LawFirm OS (fictional demo data platform)
 export const DDL_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -212,6 +212,21 @@ export const DDL_STATEMENTS: string[] = [
     cost_estimate NUMERIC(10,4),
     model TEXT,
     case_id INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS website_inquiries (
+    id SERIAL PRIMARY KEY,
+    first_name TEXT NOT NULL,
+    last_name TEXT NOT NULL,
+    phone TEXT,
+    email TEXT,
+    consultation_type TEXT NOT NULL DEFAULT 'lemon_law_review',
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    source TEXT NOT NULL DEFAULT 'website_form',
+    notes TEXT,
+    converted_case_id INTEGER,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
   )`,
   `CREATE INDEX IF NOT EXISTS idx_cases_client ON cases(client_id)`,
   `CREATE INDEX IF NOT EXISTS idx_docs_case ON documents(case_id)`,

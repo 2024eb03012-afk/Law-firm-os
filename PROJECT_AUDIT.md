@@ -1,4 +1,4 @@
-# Knight AI Workspace — Project Audit
+# LawFirm OS — Project Audit
 
 Date: 2026-12-08 · Scope: whole repository, before the Supabase migration.
 Audience: the developer(s) carrying the app from local demo to Supabase and Vercel.

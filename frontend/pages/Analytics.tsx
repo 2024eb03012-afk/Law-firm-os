@@ -1,20 +1,22 @@
 // Analytics: demo-estimate dashboards with charts and filters.
-import { useEffect, useState } from 'react'
-import { Download, FolderOpen, UserCheck, Workflow, CircleDollarSign, ShieldCheck, Clock, Timer, XCircle } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Download, FolderOpen, UserCheck, Workflow, CircleDollarSign, ShieldCheck, Clock, Timer, XCircle, BarChart3, TrendingUp } from 'lucide-react'
 import { ScalesMark } from '../components/KnightMark'
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { buildDailyUsageSeries } from '../lib/analytics-series'
+import { summarizeAiModelsUsage } from '../lib/ai-models'
 import { Card, CardContent, CardHeader, CardTitle } from '../lib/shadcn/card'
 import { Button } from '../lib/shadcn/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../lib/shadcn/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../lib/shadcn/table'
 import { toast } from '../lib/shadcn/sonner'
+import { LIVE_DATA } from '../lib/live'
 import { PageHeader, StatStrip, DemoNotice, LoadingBlock, ErrorBlock, EmptyState } from '../components/ui-bits'
 import { useGetAnalytics } from '../hooks/backend/analytics'
 import { useListCases } from '../hooks/backend/cases'
 import type { AnalyticsData, CaseListResult } from '../lib/api-types'
 
-// Navy leads; further models step down the stone ramp.
-const MODEL_COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))']
+// Color constants aligned to charts and semantic UI.
 const AXIS_TICK = { fontSize: 12, fill: 'hsl(var(--muted-foreground))', fontFamily: "'IBM Plex Mono', monospace" }
 const TOOLTIP_STYLE = {
   background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 8,
@@ -24,6 +26,7 @@ const TOOLTIP_STYLE = {
 export default function Analytics() {
   const [days, setDays] = useState('30')
   const [caseType, setCaseType] = useState('all')
+  const [chartType, setChartType] = useState<'area' | 'bar'>('area')
   const analytics = useGetAnalytics()
   const cases = useListCases({ cachePolicy: 'stale-while-revalidate' })
 
@@ -39,14 +42,13 @@ export default function Analytics() {
   const typed = analytics.data as AnalyticsData | null
   const caseTypes = ((cases.data as CaseListResult | null)?.facets.caseTypes ?? [])
 
-  const usageSeries = (typed?.usageByDay ?? []).map((d) => ({
-    date: new Date(`${d.usage_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    tokens: Number(d.tokens),
-    cost: Math.round(Number(d.cost) * 1000) / 1000,
-  }))
+  const usageSeries = useMemo(
+    () => buildDailyUsageSeries(typed?.usageByDay ?? [], Number(days)),
+    [typed?.usageByDay, days],
+  )
   const agentSeries = (typed?.usageByAgent ?? []).map((a) => ({ agent: a.agent_name.replace(' Agent', ''), runs: Number(a.runs) }))
-  const modelSeries = (typed?.modelSplit ?? []).map((m) => ({ name: m.model, value: Number(m.runs) }))
-  const totalModelRuns = Math.max(1, modelSeries.reduce((n, m) => n + m.value, 0))
+  const modelUsageRows = useMemo(() => summarizeAiModelsUsage(typed?.modelSplit ?? []), [typed?.modelSplit])
+  const totalModelRuns = modelUsageRows.reduce((n, m) => n + m.runs, 0)
   const rankedAgents = [...agentSeries].sort((a, b) => b.runs - a.runs)
   const maxRuns = Math.max(1, ...rankedAgents.map((a) => a.runs))
   const totalTokens = usageSeries.reduce((n, d) => n + d.tokens, 0)
@@ -55,13 +57,16 @@ export default function Analytics() {
   const exportReport = () => {
     if (!typed) return
     const lines = [
-      'Knight AI Workspace — Analytics Report (DEMO ESTIMATES)',
+      'LawFirm OS — Analytics Report (DEMO ESTIMATES)',
       `Period: last ${days} days | Case type: ${caseType}`,
       '',
       ...Object.entries(typed.kpis).map(([k, v]) => `${k}: ${v}`),
       '',
       'Usage by agent:',
       ...typed.usageByAgent.map((a) => `  ${a.agent_name}: ${a.runs} runs, ${a.tokens} tokens, $${Number(a.cost).toFixed(4)}`),
+      '',
+      'Usage by AI model:',
+      ...modelUsageRows.map((m) => `  ${m.label} (${m.providerLabel}): ${m.runs} runs (${m.sharePct}%), ${m.tokens} tokens, $${m.cost.toFixed(4)}`),
     ]
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
@@ -107,17 +112,17 @@ export default function Analytics() {
             items={[
               { label: 'Cases processed', value: typed.kpis.totalCases, hint: `${typed.kpis.closedWon} closed won`, icon: <FolderOpen /> },
               { label: 'AI tasks', value: typed.kpis.aiTasksCompleted, hint: 'Runs recorded in period', icon: <ScalesMark /> },
-              { label: 'Human review rate', value: `${typed.kpis.humanReviewRate}%`, hint: 'Share of tasks closed by people', icon: <UserCheck /> },
+              { label: 'Human review rate', value: `${typed.kpis.humanReviewRate}%`, hint: LIVE_DATA ? 'Approvals decided by a person' : 'Share of tasks closed by people', icon: <UserCheck /> },
               { label: 'Workflow success', value: `${typed.kpis.workflowSuccessRate}%`, hint: 'Completed of all executions', icon: <Workflow /> },
-              { label: 'Est. AI cost per case', value: `$${typed.kpis.estCostPerCase.toFixed(2)}`, hint: 'Demo model estimate', icon: <CircleDollarSign /> },
+              { label: LIVE_DATA ? 'AI cost per case' : 'Est. AI cost per case', value: typed.kpis.estCostPerCase == null ? '—' : `$${typed.kpis.estCostPerCase.toFixed(2)}`, hint: LIVE_DATA ? 'Recorded AI spend over cases in period' : 'Demo model estimate', icon: <CircleDollarSign /> },
             ]}
           />
           <StatStrip
             className="mt-4 sm:grid-cols-2 xl:grid-cols-4"
             items={[
               { label: 'Pending approvals', value: typed.kpis.pendingApprovals, hint: 'Runs awaiting sign-off', emphasis: typed.kpis.pendingApprovals > 0, icon: <ShieldCheck /> },
-              { label: 'Est. hours saved', value: typed.kpis.estHoursSaved, hint: '0.35h per run, demo estimate', icon: <Clock /> },
-              { label: 'Avg. document processing', value: `${typed.kpis.avgDocProcessingHours}h`, hint: 'Modeled demo estimate', icon: <Timer /> },
+              { label: 'Est. hours saved', value: typed.kpis.estHoursSaved ?? '—', hint: typed.kpis.estHoursSaved == null ? 'Not measured yet' : '0.35h per run, demo estimate', icon: <Clock /> },
+              { label: 'Avg. document processing', value: typed.kpis.avgDocProcessingHours == null ? '—' : `${typed.kpis.avgDocProcessingHours}h`, hint: typed.kpis.avgDocProcessingHours == null ? 'Not measured yet' : 'Modeled demo estimate', icon: <Timer /> },
               { label: 'Failed executions', value: typed.workflowStats.failed, hint: 'Workflow runs marked failed', icon: <XCircle /> },
             ]}
           />
@@ -129,9 +134,27 @@ export default function Analytics() {
                 <h2 className="knight-title text-[19px] leading-6 text-foreground">AI usage</h2>
                 <p className="mt-1 text-[13px] text-muted-foreground">Tokens per day, last {days} days</p>
               </div>
-              <div className="text-right">
-                <div className="text-[28px] font-medium leading-none tracking-[-0.01em] tabular-nums text-foreground">{totalTokens.toLocaleString()}</div>
-                <div className="mt-2 text-xs text-muted-foreground">tokens in period · <span className="">${totalCost.toFixed(2)}</span> est.</div>
+              <div className="flex items-end gap-4">
+                <div className="inline-flex rounded-lg border border-border bg-secondary/50 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setChartType('area')}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${chartType === 'area' ? 'bg-card text-foreground shadow-sheet' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    <TrendingUp className="h-3.5 w-3.5" /> Area
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartType('bar')}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${chartType === 'bar' ? 'bg-card text-foreground shadow-sheet' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    <BarChart3 className="h-3.5 w-3.5" /> Bar
+                  </button>
+                </div>
+                <div className="text-right">
+                  <div className="text-[28px] font-medium leading-none tracking-[-0.01em] tabular-nums text-foreground">{totalTokens.toLocaleString()}</div>
+                  <div className="mt-2 text-xs text-muted-foreground">tokens in period · <span className="">${totalCost.toFixed(2)}</span> est.</div>
+                </div>
               </div>
             </div>
             <CardContent className="pt-6">
@@ -139,18 +162,47 @@ export default function Analytics() {
                 <EmptyState title="No usage in this period" hint="Runs from agents and the assistant appear here." />
               ) : (
                 <ResponsiveContainer width="100%" height={320}>
-                  <AreaChart data={usageSeries} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                    <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-                    <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={10} minTickGap={32} tick={AXIS_TICK} />
-                    <YAxis tickLine={false} axisLine={false} width={48} tick={AXIS_TICK} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(v))} />
-                    <Tooltip
-                      cursor={{ stroke: 'hsl(var(--foreground))', strokeOpacity: 0.15 }}
-                      contentStyle={TOOLTIP_STYLE}
-                      labelStyle={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: 12 }}
-                      formatter={(v) => [Number(v).toLocaleString(), 'Tokens']}
-                    />
-                    <Area type="monotone" dataKey="tokens" stroke="hsl(var(--chart-1))" strokeWidth={1.75} fill="hsl(var(--chart-1))" fillOpacity={0.06} activeDot={{ r: 3.5, strokeWidth: 0, fill: 'hsl(var(--chart-1))' }} />
-                  </AreaChart>
+                  {chartType === 'area' ? (
+                    <AreaChart data={usageSeries} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                      <defs>
+                        <linearGradient id="aiUsageBlue" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#2563eb" stopOpacity={0.28} />
+                          <stop offset="95%" stopColor="#2563eb" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={10} minTickGap={28} tick={AXIS_TICK} />
+                      <YAxis tickLine={false} axisLine={false} width={48} tick={AXIS_TICK} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(v))} />
+                      <Tooltip
+                        cursor={{ stroke: '#2563eb', strokeOpacity: 0.25 }}
+                        contentStyle={TOOLTIP_STYLE}
+                        labelStyle={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: 12 }}
+                        formatter={(v) => [Number(v).toLocaleString(), 'Tokens']}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="tokens"
+                        stroke="#2563eb"
+                        strokeWidth={2.25}
+                        fill="url(#aiUsageBlue)"
+                        dot={false}
+                        activeDot={{ r: 4, strokeWidth: 0, fill: '#2563eb' }}
+                      />
+                    </AreaChart>
+                  ) : (
+                    <BarChart data={usageSeries} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                      <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={10} minTickGap={28} tick={AXIS_TICK} />
+                      <YAxis tickLine={false} axisLine={false} width={48} tick={AXIS_TICK} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(v))} />
+                      <Tooltip
+                        cursor={{ fill: 'hsl(var(--secondary))', fillOpacity: 0.6 }}
+                        contentStyle={TOOLTIP_STYLE}
+                        labelStyle={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: 12 }}
+                        formatter={(v) => [Number(v).toLocaleString(), 'Tokens']}
+                      />
+                      <Bar dataKey="tokens" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                    </BarChart>
+                  )}
                 </ResponsiveContainer>
               )}
             </CardContent>
@@ -177,24 +229,70 @@ export default function Analytics() {
                 </CardContent>
               </Card>
 
-              {/* Model usage: one stacked bar */}
+              {/* Usage across all AI models (Claude, Gemini, GPT) */}
               <Card>
-                <CardHeader className="pb-3"><CardTitle>Model usage</CardTitle></CardHeader>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle>AI model usage</CardTitle>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {totalModelRuns} {totalModelRuns === 1 ? 'run' : 'runs'}
+                    </span>
+                  </div>
+                </CardHeader>
                 <CardContent>
                   <div className="flex h-2 overflow-hidden rounded-full bg-secondary">
-                    {modelSeries.map((m, i) => (
-                      <div key={m.name} className="h-full" style={{ width: `${(m.value / totalModelRuns) * 100}%`, background: MODEL_COLORS[i % MODEL_COLORS.length] }} title={`${m.name}: ${m.value} runs`} />
-                    ))}
+                    {totalModelRuns > 0 ? (
+                      modelUsageRows.map((m) =>
+                        m.runs > 0 ? (
+                          <div
+                            key={m.family}
+                            className="h-full transition-all"
+                            style={{ width: `${(m.runs / totalModelRuns) * 100}%`, background: m.color }}
+                            title={`${m.label}: ${m.runs} runs (${m.sharePct}%)`}
+                          />
+                        ) : null,
+                      )
+                    ) : null}
                   </div>
-                  <ul className="mt-4 space-y-2">
-                    {modelSeries.map((m, i) => (
-                      <li key={m.name} className="flex items-center gap-2 text-[13px]">
-                        <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: MODEL_COLORS[i % MODEL_COLORS.length] }} aria-hidden />
-                        <span className="min-w-0 flex-1 truncate text-xs text-body-foreground">{m.name}</span>
-                        <span className="text-xs tabular-nums text-muted-foreground">{Math.round((m.value / totalModelRuns) * 100)}%</span>
+                  <ul className="mt-4 space-y-2.5">
+                    {modelUsageRows.map((m) => (
+                      <li
+                        key={m.family}
+                        className="flex items-center gap-3 rounded-lg border border-border/80 bg-secondary/30 px-3 py-2.5"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card p-1.5 shadow-sheet">
+                          <img src={m.icon} alt={`${m.label} logo`} className="h-full w-full object-contain" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: m.color }} aria-hidden />
+                            <span className="truncate text-[13px] font-medium text-foreground">{m.label}</span>
+                            <span
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                m.available
+                                  ? 'bg-primary/10 text-primary'
+                                  : 'bg-secondary text-muted-foreground'
+                              }`}
+                            >
+                              {m.statusBadge}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span>{m.providerLabel}</span>
+                            <span aria-hidden>·</span>
+                            <span className="tabular-nums">{m.runs} {m.runs === 1 ? 'run' : 'runs'}</span>
+                            <span aria-hidden>·</span>
+                            <span className="tabular-nums">{m.tokens.toLocaleString()} tokens</span>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-xs font-medium tabular-nums text-foreground">{m.sharePct}%</div>
+                          <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
+                            ${m.cost.toFixed(2)}
+                          </div>
+                        </div>
                       </li>
                     ))}
-                    {modelSeries.length === 0 ? <li className="text-[13px] text-muted-foreground">No model runs in this period</li> : null}
                   </ul>
                 </CardContent>
               </Card>

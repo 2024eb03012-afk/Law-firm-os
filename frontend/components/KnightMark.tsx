@@ -1,4 +1,4 @@
-// Knight's AI mark: geometric scales of justice. Stands in for every "AI"
+// LawFirm OS AI mark: geometric scales of justice. Stands in for every "AI"
 // moment in place of generic sparkles, robots or brains. Drawn on lucide's
 // 24px grid with the same stroke model, so it inherits size, color and
 // stroke width exactly like the icons around it.
@@ -51,7 +51,7 @@ export function Seal({ className }: { className?: string }) {
           strokeLinejoin="round"
         />
       </svg>
-      <span className="relative -mt-0.5 font-display text-[19px] font-semibold leading-none">K</span>
+      <span className="relative -mt-0.5 font-display text-[19px] font-semibold leading-none">L</span>
     </span>
   )
 }

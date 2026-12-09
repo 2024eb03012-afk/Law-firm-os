@@ -1,4 +1,4 @@
-// Shared domain helpers for Knight AI Workspace.
+// Shared domain helpers for LawFirm OS.
 
 export const CASE_STATUS_LABELS: Record<string, string> = {
   intake: 'Intake',

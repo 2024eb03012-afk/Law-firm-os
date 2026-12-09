@@ -1,7 +1,7 @@
 // App shell: dark rail on the left, ivory top bar, and the content workspace.
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, FolderKanban, ScanSearch, TerminalSquare, FileSearch, BookOpenText, FileText, MessagesSquare, Workflow, ShieldCheck, BarChart3, Plug, Settings as SettingsIcon, UsersRound, Bell, Menu, X, LogOut, ChevronDown, Landmark } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, FolderKanban, Globe, ScanSearch, TerminalSquare, FileSearch, BookOpenText, BookMarked, FileText, MessagesSquare, Workflow, ShieldCheck, BarChart3, Plug, Settings as SettingsIcon, UsersRound, Bell, Menu, X, LogOut, ChevronDown, Landmark } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '../lib/shadcn/avatar'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -10,10 +10,10 @@ import { useGetOverview } from '../hooks/backend/overview'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuth } from '../auth/AuthProvider'
 import { WorkspaceSearch } from './WorkspaceSearch'
-import { Seal } from './KnightMark'
 import { ORG_ROLE_LABELS } from '../lib/roles'
 import { useRetoolAccountAuth } from '../hooks/useRetoolAccountAuth'
 import { cn } from '../lib/shadcn/utils'
+import legalAiLogo from '../assets/legal-ai-logo.png'
 import type { OverviewData } from '../lib/api-types'
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean }
@@ -24,6 +24,7 @@ const NAV_GROUPS: { label?: string; divider?: boolean; items: NavItem[] }[] = [
     items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard },
       { to: '/cases', label: 'Case Management', icon: FolderKanban },
+      { to: '/website-inquiry', label: 'Website Inquiry', icon: Globe },
     ],
   },
   {
@@ -33,6 +34,7 @@ const NAV_GROUPS: { label?: string; divider?: boolean; items: NavItem[] }[] = [
       { to: '/ai-command-center', label: 'AI Command Center', icon: TerminalSquare },
       { to: '/documents', label: 'Document Intelligence', icon: FileSearch },
       { to: '/research', label: 'Legal Research', icon: BookOpenText },
+      { to: '/knowledge', label: 'Knowledge Base', icon: BookMarked },
       { to: '/document-generation', label: 'Document Generation', icon: FileText },
       { to: '/communications', label: 'Client Communications', icon: MessagesSquare },
       { to: '/workflows', label: 'Agent Workflows', icon: Workflow },
@@ -58,7 +60,7 @@ export default function AppLayout() {
   const location = useLocation()
   const { user, isDemo } = useCurrentUser()
   const auth = useAuth()
-  const orgName = auth.activeOrganization?.name ?? 'Knight Law Group'
+  const orgName = auth.activeOrganization?.name ?? 'Legal AI OS'
   const roleLabel = isDemo ? 'Demo workspace' : auth.activeMembership ? ORG_ROLE_LABELS[auth.activeMembership.role] : 'No workspace access'
   // Demo mode keeps every item visible; signed in, admin pages need an admin role.
   const showAdmin = auth.status === 'disabled' || auth.isOrgAdmin
@@ -84,12 +86,24 @@ export default function AppLayout() {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex h-[72px] items-center gap-3 px-5">
-          <Seal />
-          <div className="min-w-0 leading-tight">
-            <div className="truncate font-display text-[15px] font-semibold tracking-[-0.005em] text-rail-foreground">Knight AI Workspace</div>
-            <div className="mt-0.5 truncate text-xs text-rail-muted">{orgName}</div>
-          </div>
+        <div className="flex h-[72px] items-center gap-3 border-b border-white/10 px-5">
+          <Link
+            to="/"
+            onClick={() => setSidebarOpen(false)}
+            className="group min-w-0 flex-1 rounded-md py-1 leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60"
+          >
+            <div className="flex items-center gap-2.5 truncate font-display text-[20px] font-extrabold tracking-[-0.03em] text-white transition-transform duration-200 group-hover:translate-x-0.5">
+              <img
+                src={legalAiLogo}
+                alt="Legal AI OS logo"
+                className="h-9 w-9 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105"
+              />
+              <span>Legal AI</span>
+              <span className="rounded border border-blue-400/40 bg-blue-500/20 px-1.5 py-0.5 font-sans text-[12px] font-bold uppercase tracking-[0.08em] text-blue-200 transition-colors duration-200 group-hover:border-blue-400/70 group-hover:bg-blue-500/30 group-hover:text-white">
+                OS
+              </span>
+            </div>
+          </Link>
           <button className="ml-auto rounded-md p-1 lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close menu">
             <X className="h-4 w-4 text-rail-muted" strokeWidth={1.5} />
           </button>
@@ -110,18 +124,18 @@ export default function AppLayout() {
                       cn(
                         'flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60',
                         isActive
-                          ? 'bg-[#31574f] font-bold text-white shadow-[inset_3px_0_0_#7bbeb1]'
-                          : 'font-medium text-rail-foreground hover:bg-white/[0.05] hover:text-rail-foreground',
+                          ? 'bg-[#222222] font-bold text-white shadow-[inset_3px_0_0_#ffffff]'
+                          : 'font-medium text-white/80 hover:bg-white/[0.06] hover:text-white',
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        <item.icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-[#a7d8cd]' : 'text-rail-muted')} strokeWidth={1.5} />
+                        <item.icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-white' : 'text-white/70')} strokeWidth={1.5} />
                         <span className="truncate">{item.label}</span>
                         {item.to === '/approvals' && pendingApprovals > 0 ? (
                           <span
-                            className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-gold px-1.5 text-[11px] font-semibold tabular-nums text-rail"
+                            className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-gold px-1.5 text-[11px] font-semibold tabular-nums text-white"
                             aria-label={`${pendingApprovals} awaiting attorney review`}
                           >
                             {pendingApprovals}

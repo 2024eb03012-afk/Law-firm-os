@@ -8,6 +8,7 @@ import { StatusBadge, caseStatusTone, priorityTone, ErrorBlock, DemoNotice } fro
 import { CASE_STATUS_LABELS, PRIORITY_LABELS, titleize, formatDate } from '../lib/domain'
 import type { CaseDetail } from '../lib/api-types'
 import { useGetCaseDetail } from '../hooks/backend/cases'
+import { LIVE_DATA } from '../lib/live'
 import { CaseOverviewTab, ClientInfoTab, VehicleInfoTab } from './case/tabs-info'
 import { DocumentsTab, EvidenceTimelineTab, TasksTab } from './case/tabs-records'
 import { AiAnalysisTab, CommunicationsTab, ActivityTab } from './case/tabs-ai'
@@ -18,7 +19,7 @@ export default function CaseDetailPage() {
   const [tick, setTick] = useState(0)
 
   const load = useCallback(() => {
-    if (caseId) detail.trigger({ caseId: Number(caseId) }, { skipCache: true })
+    if (caseId) detail.trigger({ caseId: LIVE_DATA ? caseId : Number(caseId) }, { skipCache: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caseId])
 
@@ -63,7 +64,7 @@ export default function CaseDetailPage() {
           <span className="text-muted-foreground">Intake <span className="text-xs">{formatDate(c.intake_date)}</span></span>
         </div>
       </div>
-      <DemoNotice>Fictional demonstration case record. Tab data is read live from the workspace database.</DemoNotice>
+      {LIVE_DATA ? null : <DemoNotice>Fictional demonstration case record. Tab data is read live from the workspace database.</DemoNotice>}
 
       <Tabs defaultValue="overview">
         <TabsList className="flex w-full">
@@ -84,7 +85,7 @@ export default function CaseDetailPage() {
         <TabsContent value="timeline"><EvidenceTimelineTab detail={d} /></TabsContent>
         <TabsContent value="ai"><AiAnalysisTab detail={d} onChanged={() => setTick((t) => t + 1)} /></TabsContent>
         <TabsContent value="tasks"><TasksTab detail={d} onChanged={() => setTick((t) => t + 1)} /></TabsContent>
-        <TabsContent value="comms"><CommunicationsTab detail={d} /></TabsContent>
+        <TabsContent value="comms"><CommunicationsTab detail={d} onChanged={() => setTick((t) => t + 1)} /></TabsContent>
         <TabsContent value="activity"><ActivityTab detail={d} /></TabsContent>
       </Tabs>
     </div>

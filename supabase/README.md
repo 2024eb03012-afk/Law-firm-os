@@ -1,4 +1,4 @@
-# Supabase setup — Knight AI Workspace
+# Supabase setup — LawFirm OS
 
 Steps you perform once per Supabase project. Nothing here runs automatically.
 
@@ -24,6 +24,66 @@ npx supabase functions deploy invite-user --use-api --no-verify-jwt
 ```
 
 `--no-verify-jwt` is required with the new API keys; the function verifies the JWT itself. Optional secret: `INVITE_REDIRECT_ORIGINS` (comma-separated, e.g. `https://app.knightlaw.com,http://localhost:5199`); email links can only point at these origins. Default: `http://localhost:5199,http://localhost:5173`. Unit tests: `node --test supabase/functions/_shared/invite.test.ts`.
+
+## 2c. Edge Function: agent-worker (AI agents)
+Agent runs are rows in `agent_executions`. The browser only inserts the row; the database checks the agent is enabled, the user's permission and matter access, then wakes `agent-worker` through `pg_net`. `pg_cron` also wakes it every 30 seconds (job `knight-agent-worker`) to pick up retries and recover runs whose worker died.
+
+The worker connects to Postgres directly (`SUPABASE_DB_URL`, injected by Supabase). Queue bookkeeping uses `private.agent_*` functions that no API role can call. Every read and write an agent makes runs as the user who started the run (`set local role authenticated` with their id in `request.jwt.claims`), so RLS, guards and the audit log apply exactly as for that user. Drafted documents and messages are inserted as `pending_approval`, which opens the approval; nothing is sent.
+
+Setup on a new project (the shared secret is generated once and never committed):
+
+```bash
+SECRET=$(openssl rand -hex 32)
+npx supabase secrets set AGENT_WORKER_SECRET=$SECRET
+# in the SQL editor, with your project ref:
+#   select vault.create_secret('https://<ref>.supabase.co/functions/v1/agent-worker', 'agent_worker_url');
+#   select vault.create_secret('<the same SECRET>', 'agent_worker_secret');
+npx supabase functions deploy agent-worker --use-api --no-verify-jwt
+```
+
+Until both Vault secrets exist the wake-up does nothing and runs stay queued (pending configuration). To rotate the secret, update both places. Optional: `ANTHROPIC_MODEL` / `ANTHROPIC_FALLBACK_MODEL` as for `ai-chat`.
+
+Agent definitions (input validation, output schema, what each agent may write) are in `supabase/functions/_shared/agents/definitions.ts`; the database seed is generated from it with `node supabase/functions/_shared/agents/seed.ts 2>/dev/null`. Tests: `node --test supabase/functions/_shared/agents/agents.test.ts`.
+
+## 2d. Edge Functions: mcp and mcp-admin (Phase 7)
+`mcp` is the LawFirm OS MCP server: `POST https://<ref>.supabase.co/functions/v1/mcp[?organization=<id>]`. `mcp-admin` stores external MCP server tokens in Vault and loads their tools. Both connect with `SUPABASE_DB_URL`, check tokens themselves, and need no other secrets.
+
+```bash
+npx supabase functions deploy mcp --use-api --no-verify-jwt
+npx supabase functions deploy mcp-admin --use-api --no-verify-jwt
+```
+
+Turn on the OAuth server so MCP clients can sign people in: **Dashboard → Authentication → OAuth Server**. Enable it, and set the authorization path to `/oauth/consent`; it is resolved against the **Site URL**, which must be the app's address. Turn on dynamic client registration only if you want MCP clients to register themselves. Either way, an administrator must approve each client on the MCP page before it can reach any matter.
+
+Tool definitions are in `supabase/functions/_shared/mcp/knight-tools.ts`; the database seed is generated with `node supabase/functions/_shared/mcp/seed.ts 2>/dev/null`. Tests: `node --test supabase/functions/_shared/mcp/mcp.test.ts`.
+
+## 2e. Edge Function: salesforce (Phase 8)
+`salesforce` connects one Salesforce org per organization. Deploy it with:
+
+```bash
+npx supabase functions deploy salesforce --use-api --no-verify-jwt
+```
+
+It needs no function secrets of its own. The consumer key and secret are entered by an administrator on **Integrations → Salesforce → Connection** and stored in Vault. In Salesforce, an administrator of the client's org does the following:
+
+1. **Setup → External Client App Manager → New External Client App.** Enable OAuth. Set the callback URL to `https://<ref>.supabase.co/functions/v1/salesforce/callback`, the scopes to *Manage user data via APIs (api)* and *Perform requests at any time (refresh_token)*, and turn on *Require PKCE* and *Require secret for Web Server Flow*.
+2. Give a dedicated integration user read access to the objects and fields the firm wants to see, and edit access only to the fields it may update.
+3. Copy the consumer key and secret into the Connection tab, choose production or sandbox, enter the My Domain URL, then sign in as the integration user.
+
+After an administrator signs in, the function inspects the org and shows which objects and fields are available. Administrators then choose which fields may be updated. Every update still needs approval in the Approval Center. The callback sends the browser back to an address listed in `AI_ALLOWED_ORIGINS`, so set that function secret to the production app address before going live.
+
+Tests: `node --test supabase/functions/_shared/salesforce/salesforce.test.ts`.
+
+## 2f. Company Knowledge Base
+The **Knowledge Base** page (`/knowledge`) holds the firm's rules, policies, guidelines and reference material. Knowledge managers (`knowledge.manage`: owners, admins and operations managers by default) add PDF/DOCX/TXT/MD/CSV files, written text or web links; everyone with `knowledge.view` can read them. Each entry is a `documents` row with `kind = 'knowledge'` and no case. Files go to the private `firm-knowledge` storage bucket under `{organization_id}/`. `ingest-document` indexes every entry, and the AI chat, agents and MCP tools search it under RLS.
+
+Links are fetched by the `knowledge-import-url` function, which blocks internal and private addresses, re-checks each redirect, and limits size (10 MB) and time (15 s). It saves a copy of the page as it is at that moment.
+
+```bash
+npx supabase functions deploy knowledge-import-url --use-api --no-verify-jwt
+```
+
+Tests: `node --test supabase/functions/_shared/knowledge/knowledge.test.ts`.
 
 ## 3. Apply the migrations
 The Supabase CLI is a pinned dev dependency (v3), so use `npx supabase`. In v3, commands target the local stack by default; pass `--remote` for the linked project.

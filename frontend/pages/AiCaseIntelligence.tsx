@@ -11,6 +11,7 @@ import { useListCases } from '../hooks/backend/cases'
 import { useRunCaseAnalysis } from '../hooks/backend/ai'
 import type { CaseListResult, CaseListRow, AnalysisResult } from '../lib/api-types'
 import { titleize } from '../lib/domain'
+import { LIVE_DATA, asId } from '../lib/live'
 
 export default function AiCaseIntelligence() {
   const cases = useListCases({ cachePolicy: 'stale-while-revalidate' })
@@ -29,11 +30,11 @@ export default function AiCaseIntelligence() {
   const analyze = async () => {
     if (!caseId) { toast.error('Select a case first'); return }
     setResult(null); setRaw(null)
-    const res = await run.trigger({ caseId: Number(caseId) })
+    const res = await run.trigger({ caseId: asId(caseId) })
     if (res.error) { toast.error(String(res.error)); return }
     if (res.analysis) setResult(res.analysis as AnalysisResult)
     else setRaw(String(res.raw ?? ''))
-    toast.success('Analysis complete — saved to ai_runs and routed to the Approval Center')
+    toast.success(LIVE_DATA ? 'Analysis complete and saved to the matter' : 'Analysis complete — saved to ai_runs and routed to the Approval Center')
   }
 
   return (
@@ -43,9 +44,15 @@ export default function AiCaseIntelligence() {
         art
         subtitle="Structured AI analysis of a single case, grounded strictly in that case's permitted records. Every finding is labeled as source-backed or assumed."
       />
-      <DemoNotice>
-        Analysis is generated with the workspace's configured AI model over fictional demo records. Output is an operational aid, not legal advice, and is always routed to the Approval Center for attorney review.
-      </DemoNotice>
+      {LIVE_DATA ? (
+        <DemoNotice title="Claude reads only this matter's records">
+          The analysis agent reads the matter's summary, timeline, tasks and documents as you, so it sees only what you can see. It saves the result to the matter's AI Analysis tab and changes nothing else. A run usually takes one to two minutes. Output is an operational aid, not legal advice.
+        </DemoNotice>
+      ) : (
+        <DemoNotice>
+          Analysis is generated with the workspace's configured AI model over fictional demo records. Output is an operational aid, not legal advice, and is always routed to the Approval Center for attorney review.
+        </DemoNotice>
+      )}
       <ErrorBlock message={run.error ?? cases.error} />
 
       <Card className="mb-6">
@@ -63,7 +70,7 @@ export default function AiCaseIntelligence() {
             </Select>
           </div>
           <Button onClick={analyze} disabled={run.loading || !caseId}>
-            {run.loading ? 'Analyzing…' : 'Run analysis'}
+            {run.loading ? (LIVE_DATA ? 'Analyzing, about 1–2 min…' : 'Analyzing…') : 'Run analysis'}
           </Button>
         </CardContent>
       </Card>

@@ -2,9 +2,9 @@
 // the dark rail as a side panel, and an ivory work surface with one card.
 import type { ReactNode } from 'react'
 import { Lock, ShieldCheck, UserCheck } from 'lucide-react'
-import { Seal } from '../components/KnightMark'
 import { Colonnade } from '../components/ui-bits'
 import { Card, CardContent } from '../lib/shadcn/card'
+import legalAiLogo from '../assets/legal-ai-logo.png'
 
 export function AuthLayout({ title, subtitle, children, footer }: {
   title: string
@@ -16,10 +16,14 @@ export function AuthLayout({ title, subtitle, children, footer }: {
     <div className="flex min-h-screen bg-background text-foreground">
       <aside className="knight-sidebar relative hidden w-[400px] shrink-0 flex-col justify-between p-10 lg:flex xl:w-[440px]">
         <div className="flex items-center gap-3">
-          <Seal />
-          <div className="leading-tight">
-            <div className="font-display text-[15px] font-semibold text-rail-foreground">Knight AI Workspace</div>
-            <div className="mt-0.5 text-xs text-rail-muted">Knight Law Group</div>
+          <div className="leading-none">
+            <div className="flex items-center gap-3 font-display text-[22px] font-extrabold tracking-[-0.03em] text-white">
+              <img src={legalAiLogo} alt="Legal AI OS logo" className="h-10 w-10 shrink-0 object-contain" />
+              <span>Legal AI</span>
+              <span className="rounded border border-blue-400/40 bg-blue-500/20 px-1.5 py-0.5 font-sans text-[13px] font-bold uppercase tracking-[0.06em] text-blue-200">
+                OS
+              </span>
+            </div>
           </div>
         </div>
 
@@ -41,8 +45,13 @@ export function AuthLayout({ title, subtitle, children, footer }: {
         <Colonnade className="-bottom-4 right-0 h-[220px] w-[min(560px,70%)] opacity-70" />
         <div className="relative w-full max-w-[420px]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Seal />
-            <div className="font-display text-[15px] font-semibold">Knight AI Workspace</div>
+            <div className="flex items-center gap-2.5 font-display text-[22px] font-extrabold tracking-[-0.03em] text-foreground">
+              <img src={legalAiLogo} alt="Legal AI OS logo" className="h-9 w-9 shrink-0 object-contain" />
+              <span>Legal AI</span>
+              <span className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-sans text-[13px] font-bold uppercase tracking-[0.06em] text-blue-700 align-middle">
+                OS
+              </span>
+            </div>
           </div>
           <h1 className="knight-title text-[30px] leading-[1.15] text-foreground">{title}</h1>
           {subtitle ? <div className="mt-2 text-[14px] leading-6 text-body-foreground">{subtitle}</div> : null}
@@ -76,7 +85,7 @@ export function AuthSplash() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background" aria-busy="true" aria-live="polite">
       <div className="flex flex-col items-center gap-3 text-[13px] text-muted-foreground">
-        <Seal className="animate-pulse" />
+        <div className="font-display text-base font-semibold text-foreground animate-pulse">Legal AI OS</div>
         Opening your workspace
       </div>
     </div>

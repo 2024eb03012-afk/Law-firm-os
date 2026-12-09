@@ -19,6 +19,7 @@ export function sentenceCase(label: string): string {
 // Breadcrumb trail derived from the route, so every page gets the same one.
 const SECTION_OF: Record<string, string> = {
   '/cases': 'Workspace',
+  '/website-inquiry': 'Workspace',
   '/ai-case-intelligence': 'AI Work',
   '/ai-command-center': 'AI Work',
   '/documents': 'AI Work',
@@ -137,11 +138,11 @@ export function IconTile({ children, tone = 'gold', className }: { children: Rea
 
 type StatItem = { label: string; value: ReactNode; hint?: string | undefined; emphasis?: boolean; icon?: ReactNode }
 
-export function KpiCard({ label, value, hint, icon, emphasis = false }: StatItem) {
+export function KpiCard({ label, value, icon, emphasis = false }: StatItem) {
   return (
-    <Card>
-      <CardContent className="p-5">
-        <Stat label={label} value={value} hint={hint} emphasis={emphasis} icon={icon} />
+    <Card className="h-full">
+      <CardContent className="h-full px-4 py-3.5">
+        <Stat label={label} value={value} emphasis={emphasis} icon={icon} />
       </CardContent>
     </Card>
   )
@@ -150,26 +151,27 @@ export function KpiCard({ label, value, hint, icon, emphasis = false }: StatItem
 // A row of stat cards. Callers set the column count through className.
 export function StatStrip({ items, className }: { items: StatItem[]; className?: string }) {
   return (
-    <div className={cn('grid gap-4', className)}>
+    <div className={cn('grid gap-3', className)}>
       {items.map((s) => (
-        <Card key={s.label} className="p-5">
-          <Stat label={s.label} value={s.value} hint={s.hint} emphasis={s.emphasis} icon={s.icon} />
+        <Card key={s.label} className="h-full px-4 py-3.5">
+          <Stat label={s.label} value={s.value} emphasis={s.emphasis} icon={s.icon} />
         </Card>
       ))}
     </div>
   )
 }
 
-export function Stat({ label, value, hint, emphasis = false, icon }: StatItem) {
+export function Stat({ label, value, emphasis = false, icon }: StatItem) {
   return (
-    <div className="flex h-full items-start gap-4">
-      {icon ? <IconTile>{icon}</IconTile> : null}
-      <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-semibold text-body-foreground">{sentenceCase(label)}</span>
-        <span className={cn('mt-2 font-display text-[30px] font-bold leading-none tracking-[-0.01em] tabular-nums', emphasis ? 'text-gold-ink' : 'text-foreground')}>
+    <div className="flex h-full items-center gap-3">
+      {icon ? <IconTile className="h-9 w-9 shrink-0 [&_svg]:h-4 [&_svg]:w-4">{icon}</IconTile> : null}
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <span className="truncate text-[13px] font-medium leading-4 text-muted-foreground" title={label}>
+          {sentenceCase(label)}
+        </span>
+        <span className={cn('mt-1 truncate font-display text-[22px] font-bold leading-none tracking-[-0.01em] tabular-nums', emphasis ? 'text-gold-ink' : 'text-foreground')}>
           {value}
         </span>
-        {hint ? <span className="mt-2 text-[13px] leading-[1.2rem] text-muted-foreground">{hint}</span> : null}
       </div>
     </div>
   )
@@ -249,10 +251,19 @@ export function docStatusTone(status: string): Tone {
 
 export function approvalTone(status: string): Tone {
   switch (status) {
-    case 'pending': return 'amber'
-    case 'approved': return 'green'
-    case 'rejected': return 'red'
-    case 'changes_requested': return 'blue'
+    case 'pending':
+    case 'pending_approval':
+    case 'retrying':
+      return 'amber'
+    case 'approved':
+    case 'sent':
+      return 'green'
+    case 'rejected':
+    case 'failed':
+      return 'red'
+    case 'changes_requested':
+    case 'sending':
+      return 'blue'
     default: return 'neutral'
   }
 }

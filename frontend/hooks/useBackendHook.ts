@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { authService } from '../services/supabase.service'
+import { LIVE_DATA } from '../lib/live'
 
 type HookOptions = {
   cachePolicy?: 'stale-while-revalidate' | 'network-only'
@@ -23,9 +24,18 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
+/**
+ * A live implementation runs instead of the demo endpoint whenever Supabase
+ * is configured (see lib/live.ts). Endpoints without one still call the local
+ * demo server, which also requires a signed-in session in that mode.
+ */
+export type LiveImpl = (params: Record<string, unknown>) => Promise<unknown>
+
 export function createBackendHook<TParams = Record<string, unknown>, TResult = Record<string, unknown>>(
   endpoint: string,
+  live?: LiveImpl,
 ) {
+  const useLive = Boolean(live) && LIVE_DATA
   return function useBackendEndpoint(options?: HookOptions) {
     const cachePolicy = options?.cachePolicy
     const [data, setData] = useState<TResult | null>(null)
@@ -44,6 +54,16 @@ export function createBackendHook<TParams = Record<string, unknown>, TResult = R
         setLoading(true)
         setError(null)
         try {
+          if (useLive) {
+            const json = (await live!((params ?? {}) as Record<string, unknown>)) as TResult & { error?: string }
+            if (json && typeof json === 'object' && 'error' in json && json.error) {
+              if (reqId === inflightRef.current) setError(String(json.error))
+              return json
+            }
+            responseCache.set(key, json)
+            if (reqId === inflightRef.current) setData(json)
+            return json
+          }
           const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },

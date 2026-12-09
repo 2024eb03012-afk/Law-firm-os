@@ -231,7 +231,7 @@ export const teamService = {
 }
 
 // supabase-js wraps non-2xx function responses; the JSON body carries our message.
-async function functionError(error: unknown): Promise<string> {
+export async function functionError(error: unknown): Promise<string> {
   const ctx = (error as { context?: Response }).context
   if (ctx && typeof ctx.json === 'function') {
     try {

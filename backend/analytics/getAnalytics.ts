@@ -28,7 +28,7 @@ export default async function getAnalytics(req: { params: Params }) {
        GROUP BY u.agent_name ORDER BY runs DESC`,
       caseType ? [days, caseType] : [days]),
     retoolDb.query(
-      `SELECT u.model, COUNT(*)::int AS runs, SUM(u.tokens_used)::int AS tokens
+      `SELECT u.model, COUNT(*)::int AS runs, SUM(u.tokens_used)::int AS tokens, SUM(u.cost_estimate)::numeric AS cost
        FROM ai_usage u ${caseType ? 'JOIN cases c ON c.id = u.case_id' : ''}
        WHERE u.usage_date >= CURRENT_DATE - ($1::int * INTERVAL '1 day')
        ${caseType ? 'AND c.case_type = $2' : ''} GROUP BY u.model`,

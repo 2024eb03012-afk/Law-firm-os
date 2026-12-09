@@ -1,4 +1,4 @@
-// Fictional demonstration data for Knight AI Workspace.
+// Fictional demonstration data for LawFirm OS.
 // All names, cases, vehicles, and records are entirely fictional.
 
 function iso(daysAgo: number): string {
@@ -154,7 +154,10 @@ export const INTEGRATIONS = [
   { name: 'Microsoft 365', category: 'Document Storage', description: 'Connect OneDrive and SharePoint matter folders.', status: 'not_connected', config_note: 'OAuth connection required.' },
   { name: 'Calendar', category: 'Scheduling', description: 'Sync court dates, deadlines, and client meetings.', status: 'not_connected', config_note: 'Two-way calendar sync available after configuration.' },
   { name: 'CRM', category: 'Client Management', description: 'Keep client records aligned with the firm CRM.', status: 'not_connected', config_note: 'Requires API credentials from the CRM administrator.' },
+  { name: 'NetDocuments', category: 'Document Management', description: 'Authoritative legal document repository with per-user OAuth and ethical walls.', status: 'not_connected', config_note: 'Requires NetDocuments OAuth client credentials and cabinet configuration.' },
+  { name: 'Slack', category: 'Communication', description: 'Send matter updates, approval alerts, and intake notifications to firm Slack channels.', status: 'not_connected', config_note: 'Requires Slack OAuth app credentials configured server-side before connecting.' },
   { name: 'Document Storage', category: 'Document Storage', description: 'Retool-managed file storage for case documents.', status: 'demo', config_note: 'Demo mode: uploaded files are tracked as records; binaries are not persisted.' },
   { name: 'AI Model Provider', category: 'AI', description: 'LLM provider used for case analysis, drafting, and the command center.', status: 'connected', config_note: 'Retool-managed OpenAI provider is configured for this workspace. Key is stored server-side.' },
+  { name: 'MCP Connector', category: 'AI & Protocol', description: 'Expose LawFirm OS over Streamable HTTP MCP URL so Claude and external AI clients can connect.', status: 'not_connected', config_note: 'Copy the Workspace MCP Server URL below to connect Claude or other MCP clients.' },
   { name: 'Legal Research Provider', category: 'Research', description: 'Verified statutory and case-law research.', status: 'not_connected', config_note: 'No verified research API is connected. Research results in this demo are clearly labeled simulated.' },
 ]

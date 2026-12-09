@@ -12,6 +12,7 @@ import { Label } from '../lib/shadcn/label'
 import { Textarea } from '../lib/shadcn/textarea'
 import { toast } from '../lib/shadcn/sonner'
 import { DataTable } from '../components/DataTable'
+import { LIVE_DATA } from '../lib/live'
 import { PageHeader, StatusBadge, caseStatusTone, priorityTone, ErrorBlock, DemoNotice, StatStrip } from '../components/ui-bits'
 import { useListCases, useCreateCase, useUpdateCase, useDeleteCase } from '../hooks/backend/cases'
 import { useListUsers } from '../hooks/backend/settings'
@@ -135,6 +136,7 @@ export default function CaseManagement() {
     if (editing) {
       const res = await updateCase.trigger({
         caseId: editing.id, caseType: form.caseType, status: form.status, priority: form.priority, jurisdiction: form.jurisdiction, description: form.description,
+        ...(form.attorneyId ? { attorneyId: form.attorneyId === 'none' ? null : form.attorneyId } : {}),
       })
       if (res.error) { toast.error(String(res.error)); return }
       toast.success(`Case ${editing.case_number} updated`)
@@ -142,6 +144,7 @@ export default function CaseManagement() {
       const res = await createCase.trigger({
         clientName: form.clientName, clientEmail: form.clientEmail || undefined, caseType: form.caseType,
         status: form.status, priority: form.priority, jurisdiction: form.jurisdiction, description: form.description,
+        attorneyId: form.attorneyId && form.attorneyId !== 'none' ? form.attorneyId : undefined,
         vehicle: form.vehicleMake ? { year: form.vehicleYear ? Number(form.vehicleYear) : undefined, make: form.vehicleMake, model: form.vehicleModel, vin: form.vehicleVin || undefined } : undefined,
       })
       if (res.error) { toast.error(String(res.error)); return }
@@ -172,7 +175,7 @@ export default function CaseManagement() {
         subtitle="Every matter in the workspace, from intake to close"
         actions={<Button onClick={startCreate}><Plus className="h-4 w-4" /> Create case</Button>}
       />
-      <DemoNotice>All cases, clients, and vehicles in this table are fictional demonstration data.</DemoNotice>
+      {LIVE_DATA ? null : <DemoNotice>All cases, clients, and vehicles in this table are fictional demonstration data.</DemoNotice>}
       <ErrorBlock message={cases.error ?? createCase.error ?? updateCase.error ?? deleteCase.error} />
 
       <StatStrip
@@ -267,8 +270,8 @@ export default function CaseManagement() {
                   <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Unassigned</SelectItem>
-                    {((users.data as { rows?: Array<{ id: number; name: string; role: string }> } | null)?.rows ?? [])
-                      .filter((u) => u.role === 'attorney' || u.role === 'admin')
+                    {((users.data as { rows?: Array<{ id: string | number; name: string; role: string; active?: boolean }> } | null)?.rows ?? [])
+                      .filter((u) => (u.role === 'attorney' || u.role === 'admin' || u.role === 'owner') && u.active !== false)
                       .map((u) => <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>)}
                   </SelectContent>
                 </Select>

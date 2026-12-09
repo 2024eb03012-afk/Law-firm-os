@@ -16,6 +16,9 @@ frontend/.env.*
 # local demo database (embedded PGlite)
 .local-pgdata/
 
+# logical database backups created by scripts/backup-db.sh
+.backups/
+
 # Supabase CLI local state
 supabase/.temp/
 supabase/.branches/

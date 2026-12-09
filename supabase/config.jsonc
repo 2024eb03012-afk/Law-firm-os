@@ -449,11 +449,43 @@
     }
   },
 
-  // invite-user verifies the caller's JWT itself (new API keys are not JWTs).
+  // Edge Functions verify the caller's JWT themselves (new API keys are not JWTs).
   "functions": {
     "invite-user": {
       "verify_jwt": false
-    }
+    },
+    "ai-chat": {
+      "verify_jwt": false
+    },
+    "ingest-document": {
+      "verify_jwt": false
+    },
+    // agent-worker is called only by Postgres (pg_net/pg_cron) with a shared secret header
+    "agent-worker": {
+      "verify_jwt": false
+    },
+    // mcp must answer unauthenticated discovery requests (401 + WWW-Authenticate,
+    // protected-resource metadata); it verifies every token itself with Supabase Auth.
+    "mcp": {
+      "verify_jwt": false
+    },
+    "mcp-admin": {
+      "verify_jwt": false
+    },
+    // salesforce receives the OAuth redirect from Salesforce (no Supabase token);
+    // every other request's token is verified inside the function.
+    "salesforce": {
+      "verify_jwt": false
+    },
+    // Gmail: the callback receives Google's redirect (no Supabase token). The
+    // other gmail-* functions verify the caller's session themselves.
+    "gmail-oauth-start": { "verify_jwt": false },
+    "gmail-oauth-callback": { "verify_jwt": false },
+    "gmail-token-refresh": { "verify_jwt": false },
+    "gmail-send": { "verify_jwt": false },
+    "gmail-disconnect": { "verify_jwt": false },
+    // Company Knowledge Base link import; checks the caller's session itself.
+    "knowledge-import-url": { "verify_jwt": false }
   },
 
   "edge_runtime": {

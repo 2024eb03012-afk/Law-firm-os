@@ -4,29 +4,29 @@
   --font-mono: 'IBM Plex Mono', SFMono-Regular, Consolas, monospace;
   --font-display: 'Source Serif 4', 'Iowan Old Style', Georgia, serif;
 
-  --background: 162 13% 96%;
+  --background: 0 0% 97%;
   --card: 0 0% 100%;
   --popover: 0 0% 100%;
-  --sidebar: 160 15% 94%;
-  --secondary: 160 13% 95%;
-  --muted: 160 13% 94%;
-  --accent: 161 21% 91%;
-  --foreground: 167 27% 14%;
+  --sidebar: 0 0% 95%;
+  --secondary: 0 0% 95%;
+  --muted: 0 0% 94%;
+  --accent: 0 0% 92%;
+  --foreground: 0 0% 7%;
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
-  --body-foreground: 166 15% 24%;
+  --body-foreground: 0 0% 22%;
   --secondary-foreground: var(--foreground);
-  --muted-foreground: 166 10% 33%;
+  --muted-foreground: 0 0% 38%;
   --accent-foreground: var(--foreground);
-  --primary: 167 45% 25%;
+  --primary: 0 0% 6.7%;
   --primary-foreground: 0 0% 100%;
-  --ring: 167 45% 31%;
-  --gold: 39 49% 62%;
-  --gold-ink: 35 54% 31%;
-  --gold-soft: 40 59% 93%;
-  --stone: 158 17% 71%;
-  --border: 157 12% 81%;
-  --input: 159 11% 77%;
+  --ring: 0 0% 20%;
+  --gold: 217 91% 60%;
+  --gold-ink: 221 83% 45%;
+  --gold-soft: 214 95% 94%;
+  --stone: 0 0% 72%;
+  --border: 0 0% 85%;
+  --input: 0 0% 79%;
 
   /* Semantic, toned into the ramp; each has a soft fill for pills */
   --destructive: 4 48% 40%;         /* #97392f oxblood */
@@ -42,16 +42,16 @@
   --info-soft: 214 32% 93%;
   --slate: 214 12% 50%;
 
-  --chart-1: 166 41% 34%;
-  --chart-2: 39 54% 53%;
+  --chart-1: 0 0% 14%;
+  --chart-2: 217 91% 60%;
   --chart-3: 211 39% 50%;
-  --chart-4: 161 26% 69%;
+  --chart-4: 0 0% 62%;
   --chart-5: 13 41% 63%;
-  --rail: 171 33% 12%;
-  --rail-raised: 168 26% 16%;
-  --rail-border: 167 17% 25%;
-  --rail-foreground: 156 17% 95%;
-  --rail-muted: 160 12% 77%;
+  --rail: 0 0% 6.7%;
+  --rail-raised: 0 0% 11%;
+  --rail-border: 0 0% 18%;
+  --rail-foreground: 0 0% 100%;
+  --rail-muted: 0 0% 78%;
 
   --radius: 0.5rem;                 /* 8 controls; cards use 12 */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -80,9 +80,9 @@
   --primary-foreground: 216 24% 12%;
   --ring: 40 20% 80%;
 
-  --gold: 38 45% 62%;
-  --gold-ink: 38 50% 68%;
-  --gold-soft: 38 20% 16%;
+  --gold: 217 91% 65%;
+  --gold-ink: 213 94% 75%;
+  --gold-soft: 217 45% 18%;
   --stone: 40 4% 30%;
 
   --border: 40 4% 17%;
@@ -107,9 +107,10 @@
   --chart-4: 40 4% 40%;
   --chart-5: 40 4% 27%;
 
-  --rail: 40 4% 6%;
-  --rail-raised: 40 4% 10%;
-  --rail-border: 40 4% 15%;
+  --rail: 0 0% 6.7%;
+  --rail-raised: 0 0% 11%;
+  --rail-border: 0 0% 18%;
+  --rail-foreground: 0 0% 100%;
 
   --shadow-sheet: none;
   --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -126,8 +127,8 @@ body {
 }
 
 .knight-sidebar {
-  background: hsl(var(--rail));
-  color: hsl(var(--rail-foreground));
+  background: #111111;
+  color: #ffffff;
 }
 
 /* Titles: the editorial serif. Page titles, card titles, banners. */
@@ -170,21 +171,21 @@ body {
   overflow: hidden;
   padding: clamp(1.35rem, 2.7vw, 2.5rem);
   margin-bottom: 1.25rem;
-  border: 1px solid #28564e;
+  border: 1px solid #7dd3fc;
   border-radius: 12px;
-  background: #193f38;
-  color: #f4f5ed;
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 55%, #dbeafe 100%);
+  color: #0f172a;
 }
 .briefing-date {
-  color: #e8d2a4;
+  color: #0369a1;
   font-size: .8rem;
   font-weight: 700;
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.briefing-art { width: 40%; height: 118%; right: -1%; bottom: -6%; color: #a1c5b6; opacity: .75; }
-.briefing-link { text-decoration: underline; text-decoration-color: #61867b; text-underline-offset: 4px; }
-.briefing-link:hover { color: white; text-decoration-color: currentColor; }
+.briefing-art { width: 40%; height: 118%; right: -1%; bottom: -6%; color: #0284c7; opacity: .18; }
+.briefing-link { color: #0369a1; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(3, 105, 161, 0.45); text-underline-offset: 4px; }
+.briefing-link:hover { color: #0c4a6e; text-decoration-color: currentColor; }
 .overview-metrics {
   grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 1px;
@@ -193,10 +194,10 @@ body {
   border: 1px solid hsl(var(--border));
   border-radius: 10px;
 }
-.overview-metrics > div { border: 0; border-radius: 0; box-shadow: none; padding: 1rem; }
+.overview-metrics > div { border: 0; border-radius: 0; box-shadow: none; padding: 0.75rem 0.9rem; }
 .overview-metrics > div > div { position: relative; }
 .overview-metrics > div > div > span[aria-hidden] { display: none; }
-.overview-metrics > div > div > div > span:nth-child(2) { font-family: var(--font-sans); font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; }
+.overview-metrics > div > div > div > span:nth-child(2) { font-family: var(--font-sans); font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; }
 .overview-metrics > div:nth-child(4) { background: hsl(var(--gold-soft)); }
 .overview-metrics > div:nth-child(4) > div > div > span:first-child { color: hsl(var(--gold-ink)); }
 .workspace-search-trigger {

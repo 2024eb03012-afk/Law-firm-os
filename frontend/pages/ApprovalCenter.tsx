@@ -12,6 +12,7 @@ import { Textarea } from '../lib/shadcn/textarea'
 import { toast } from '../lib/shadcn/sonner'
 import { PageHeader, StatusBadge, approvalTone, DemoNotice, StatStrip, LoadingBlock, ErrorBlock, priorityTone, IconTile, EmptyState } from '../components/ui-bits'
 import { useListApprovals, useResolveApproval } from '../hooks/backend/approvals'
+import { LIVE_DATA } from '../lib/live'
 import type { ApprovalRow } from '../lib/api-types'
 import { APPROVAL_TYPE_LABELS, PRIORITY_LABELS, formatDateTime, titleize } from '../lib/domain'
 
@@ -21,6 +22,10 @@ const TYPE_ICONS: Record<string, typeof FileText> = {
   email_draft: Mail,
   document_classification: Tags,
   workflow_action: Workflow,
+  communication: Mail,
+  document: FilePen,
+  filing: FileText,
+  agent_action: Workflow,
 }
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
@@ -77,9 +82,15 @@ export default function ApprovalCenter() {
           </Select>
         }
       />
-      <DemoNotice>
-        Approving an email draft marks it approved for the record — in this demo nothing is ever actually sent. All decisions write an activity log entry.
-      </DemoNotice>
+      {LIVE_DATA ? (
+        <DemoNotice title="Attorney sign-off gate">
+          Approving a decision logs the audit trail. Approved Gmail client emails are queued automatically and sent from the author&apos;s connected Gmail account.
+        </DemoNotice>
+      ) : (
+        <DemoNotice>
+          Approving an email draft marks it approved for the record — in this demo nothing is ever actually sent. All decisions write an activity log entry.
+        </DemoNotice>
+      )}
       <ErrorBlock message={list.error ?? resolve.error} />
 
       <StatStrip

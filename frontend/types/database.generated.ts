@@ -61,6 +61,13 @@ export type Database = {
             foreignKeyName: "activity_logs_case_id_fkey"
             columns: ["case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_logs_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["id"]
           },
@@ -166,6 +173,13 @@ export type Database = {
             columns: ["organization_id", "approval_id"]
             isOneToOne: false
             referencedRelation: "approvals"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "agent_executions_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
+            referencedRelation: "case_list"
             referencedColumns: ["organization_id", "id"]
           },
           {
@@ -332,6 +346,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "ai_conversations_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
           {
             foreignKeyName: "ai_conversations_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
@@ -552,6 +573,13 @@ export type Database = {
             foreignKeyName: "ai_runs_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_runs_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
@@ -716,6 +744,13 @@ export type Database = {
             foreignKeyName: "approvals_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "approvals_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
@@ -794,6 +829,13 @@ export type Database = {
             foreignKeyName: "case_events_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "case_events_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
@@ -852,6 +894,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_members_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
           },
           {
             foreignKeyName: "case_members_organization_id_case_id_fkey"
@@ -1040,8 +1089,11 @@ export type Database = {
         Row: {
           ai_generated: boolean
           approval_id: string | null
+          attachments: NonNullable<Json>
+          bcc_address: string | null
           body: string | null
           case_id: string
+          cc_address: string | null
           channel: Database["public"]["Enums"]["comm_channel"]
           client_id: string | null
           created_at: string
@@ -1051,7 +1103,15 @@ export type Database = {
           external_message_id: string | null
           from_address: string | null
           id: string
+          idempotency_key: string | null
+          lease_expires_at: string | null
+          next_attempt_at: string | null
           organization_id: string
+          provider_thread_id: string | null
+          send_attempts: number
+          send_result_unknown: boolean
+          send_via: string | null
+          sender_connection_id: string | null
           sent_at: string | null
           status: Database["public"]["Enums"]["comm_status"]
           subject: string | null
@@ -1062,8 +1122,11 @@ export type Database = {
         Insert: {
           ai_generated?: boolean
           approval_id?: string | null
+          attachments?: NonNullable<Json>
+          bcc_address?: string | null
           body?: string | null
           case_id: string
+          cc_address?: string | null
           channel?: Database["public"]["Enums"]["comm_channel"]
           client_id?: string | null
           created_at?: string
@@ -1073,7 +1136,15 @@ export type Database = {
           external_message_id?: string | null
           from_address?: string | null
           id?: string
+          idempotency_key?: string | null
+          lease_expires_at?: string | null
+          next_attempt_at?: string | null
           organization_id: string
+          provider_thread_id?: string | null
+          send_attempts?: number
+          send_result_unknown?: boolean
+          send_via?: string | null
+          sender_connection_id?: string | null
           sent_at?: string | null
           status?: Database["public"]["Enums"]["comm_status"]
           subject?: string | null
@@ -1083,8 +1154,11 @@ export type Database = {
         Update: {
           ai_generated?: boolean
           approval_id?: string | null
+          attachments?: NonNullable<Json>
+          bcc_address?: string | null
           body?: string | null
           case_id?: string
+          cc_address?: string | null
           channel?: Database["public"]["Enums"]["comm_channel"]
           client_id?: string | null
           created_at?: string
@@ -1094,7 +1168,15 @@ export type Database = {
           external_message_id?: string | null
           from_address?: string | null
           id?: string
+          idempotency_key?: string | null
+          lease_expires_at?: string | null
+          next_attempt_at?: string | null
           organization_id?: string
+          provider_thread_id?: string | null
+          send_attempts?: number
+          send_result_unknown?: boolean
+          send_via?: string | null
+          sender_connection_id?: string | null
           sent_at?: string | null
           status?: Database["public"]["Enums"]["comm_status"]
           subject?: string | null
@@ -1120,6 +1202,13 @@ export type Database = {
             foreignKeyName: "communications_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "communications_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
@@ -1135,6 +1224,103 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "communications_sender_connection_id_fkey"
+            columns: ["sender_connection_id"]
+            isOneToOne: false
+            referencedRelation: "email_connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_updates: {
+        Row: {
+          applied_at: string | null
+          approval_id: string | null
+          attempts: number
+          changes: NonNullable<Json>
+          connection_id: string | null
+          created_at: string
+          error: string | null
+          id: string
+          lease_expires_at: string | null
+          next_attempt_at: string | null
+          object_name: string
+          organization_id: string
+          record_id: string
+          record_label: string | null
+          requested_by: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string | null
+          approval_id?: string | null
+          attempts?: number
+          changes: NonNullable<Json>
+          connection_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          lease_expires_at?: string | null
+          next_attempt_at?: string | null
+          object_name: string
+          organization_id: string
+          record_id: string
+          record_label?: string | null
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          applied_at?: string | null
+          approval_id?: string | null
+          attempts?: number
+          changes?: NonNullable<Json>
+          connection_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          lease_expires_at?: string | null
+          next_attempt_at?: string | null
+          object_name?: string
+          organization_id?: string
+          record_id?: string
+          record_label?: string | null
+          requested_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_updates_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: true
+            referencedRelation: "approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_updates_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "integration_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_updates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_updates_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1230,6 +1416,13 @@ export type Database = {
             foreignKeyName: "document_chunks_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "document_chunks_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
@@ -1270,8 +1463,12 @@ export type Database = {
           organization_id: string
           page_count: number | null
           parent_document_id: string | null
+          review_status: string
+          reviewed_at: string | null
+          reviewed_by: string | null
           size_bytes: number | null
           source: string
+          source_url: string | null
           status: Database["public"]["Enums"]["document_status"]
           storage_bucket: string | null
           storage_path: string | null
@@ -1300,8 +1497,12 @@ export type Database = {
           organization_id: string
           page_count?: number | null
           parent_document_id?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           size_bytes?: number | null
           source?: string
+          source_url?: string | null
           status?: Database["public"]["Enums"]["document_status"]
           storage_bucket?: string | null
           storage_path?: string | null
@@ -1329,8 +1530,12 @@ export type Database = {
           organization_id?: string
           page_count?: number | null
           parent_document_id?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           size_bytes?: number | null
           source?: string
+          source_url?: string | null
           status?: Database["public"]["Enums"]["document_status"]
           storage_bucket?: string | null
           storage_path?: string | null
@@ -1357,6 +1562,13 @@ export type Database = {
             foreignKeyName: "documents_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "documents_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
@@ -1372,6 +1584,167 @@ export type Database = {
             columns: ["parent_document_id"]
             isOneToOne: false
             referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_connections: {
+        Row: {
+          connected_at: string | null
+          created_at: string
+          disconnected_at: string | null
+          email_address: string | null
+          google_subject: string | null
+          id: string
+          last_error: string | null
+          last_refreshed_at: string | null
+          last_used_at: string | null
+          organization_id: string
+          provider: string
+          scopes: string[]
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connected_at?: string | null
+          created_at?: string
+          disconnected_at?: string | null
+          email_address?: string | null
+          google_subject?: string | null
+          id?: string
+          last_error?: string | null
+          last_refreshed_at?: string | null
+          last_used_at?: string | null
+          organization_id: string
+          provider?: string
+          scopes?: string[]
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connected_at?: string | null
+          created_at?: string
+          disconnected_at?: string | null
+          email_address?: string | null
+          google_subject?: string | null
+          id?: string
+          last_error?: string | null
+          last_refreshed_at?: string | null
+          last_used_at?: string | null
+          organization_id?: string
+          provider?: string
+          scopes?: string[]
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_connections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_connections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_logs: {
+        Row: {
+          attempt: number | null
+          communication_id: string | null
+          connection_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          duration_ms: number | null
+          error: string | null
+          event: string
+          gmail_message_id: string | null
+          gmail_thread_id: string | null
+          http_status: number | null
+          id: string
+          organization_id: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt?: number | null
+          communication_id?: string | null
+          connection_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          duration_ms?: number | null
+          error?: string | null
+          event: string
+          gmail_message_id?: string | null
+          gmail_thread_id?: string | null
+          http_status?: number | null
+          id?: string
+          organization_id: string
+          status: string
+          user_id?: string | null
+        }
+        Update: {
+          attempt?: number | null
+          communication_id?: string | null
+          connection_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          duration_ms?: number | null
+          error?: string | null
+          event?: string
+          gmail_message_id?: string | null
+          gmail_thread_id?: string | null
+          http_status?: number | null
+          id?: string
+          organization_id?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_logs_communication_id_fkey"
+            columns: ["communication_id"]
+            isOneToOne: false
+            referencedRelation: "communications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_logs_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "email_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1476,6 +1849,81 @@ export type Database = {
           },
         ]
       }
+      integration_logs: {
+        Row: {
+          action: string
+          connection_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          duration_ms: number | null
+          error: string | null
+          http_status: number | null
+          id: string
+          integration_key: string
+          organization_id: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          connection_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          duration_ms?: number | null
+          error?: string | null
+          http_status?: number | null
+          id?: string
+          integration_key: string
+          organization_id: string
+          status: string
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          connection_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          duration_ms?: number | null
+          error?: string | null
+          http_status?: number | null
+          id?: string
+          integration_key?: string
+          organization_id?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_logs_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "integration_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_logs_integration_key_fkey"
+            columns: ["integration_key"]
+            isOneToOne: false
+            referencedRelation: "integrations"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "integration_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       integrations: {
         Row: {
           auth_type: string
@@ -1506,6 +1954,68 @@ export type Database = {
           supports_user_connections?: boolean
         }
         Relationships: []
+      }
+      mcp_clients: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_clients_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcp_clients_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcp_clients_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       mcp_servers: {
         Row: {
@@ -1599,6 +2109,7 @@ export type Database = {
           duration_ms: number | null
           error: string | null
           id: string
+          oauth_client_id: string | null
           organization_id: string
           server_id: string | null
           source: string
@@ -1616,6 +2127,7 @@ export type Database = {
           duration_ms?: number | null
           error?: string | null
           id?: string
+          oauth_client_id?: string | null
           organization_id: string
           server_id?: string | null
           source: string
@@ -1632,6 +2144,7 @@ export type Database = {
           duration_ms?: number | null
           error?: string | null
           id?: string
+          oauth_client_id?: string | null
           organization_id?: string
           server_id?: string | null
           source?: string
@@ -1641,6 +2154,13 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "mcp_tool_calls_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
           {
             foreignKeyName: "mcp_tool_calls_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
@@ -2123,6 +2643,13 @@ export type Database = {
             foreignKeyName: "tasks_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "tasks_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
@@ -2200,11 +2727,112 @@ export type Database = {
             foreignKeyName: "vehicles_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
             isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "vehicles_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
             referencedRelation: "cases"
             referencedColumns: ["organization_id", "id"]
           },
           {
             foreignKeyName: "vehicles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      website_inquiries: {
+        Row: {
+          assigned_to: string | null
+          consultation_type: string
+          converted_case_id: string | null
+          created_at: string
+          created_by: string | null
+          email: string | null
+          first_name: string
+          id: string
+          last_name: string
+          message: string
+          notes: string | null
+          organization_id: string
+          phone: string | null
+          source: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          consultation_type: string
+          converted_case_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          first_name: string
+          id?: string
+          last_name: string
+          message: string
+          notes?: string | null
+          organization_id: string
+          phone?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          consultation_type?: string
+          converted_case_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          first_name?: string
+          id?: string
+          last_name?: string
+          message?: string
+          notes?: string | null
+          organization_id?: string
+          phone?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_inquiries_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_inquiries_converted_case_id_fkey"
+            columns: ["converted_case_id"]
+            isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_inquiries_converted_case_id_fkey"
+            columns: ["converted_case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_inquiries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "website_inquiries_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -2287,6 +2915,13 @@ export type Database = {
           workflow_version?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "workflow_executions_organization_id_case_id_fkey"
+            columns: ["organization_id", "case_id"]
+            isOneToOne: false
+            referencedRelation: "case_list"
+            referencedColumns: ["organization_id", "id"]
+          },
           {
             foreignKeyName: "workflow_executions_organization_id_case_id_fkey"
             columns: ["organization_id", "case_id"]
@@ -2380,7 +3015,51 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      case_list: {
+        Row: {
+          attorney_name: string | null
+          case_number: string | null
+          case_type: string | null
+          client_id: string | null
+          client_name: string | null
+          created_at: string | null
+          id: string | null
+          intake_date: string | null
+          jurisdiction: string | null
+          lead_attorney_id: string | null
+          organization_id: string | null
+          priority: Database["public"]["Enums"]["case_priority"] | null
+          status: Database["public"]["Enums"]["case_status"] | null
+          title: string | null
+          updated_at: string | null
+          vehicle: string | null
+          vin: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "cases_client_fk"
+            columns: ["organization_id", "client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "cases_lead_attorney_id_fkey"
+            columns: ["lead_attorney_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cases_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       accept_invitation: {

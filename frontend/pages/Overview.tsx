@@ -1,4 +1,5 @@
 // Executive Overview dashboard — all figures come from the demo database.
+import { LIVE_DATA } from '../lib/live'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Plus, FilePlus2, ScanSearch, FileText, Play, FolderOpen, FolderPlus, Files, ShieldCheck, CalendarClock, CircleCheck, MoreHorizontal, ChevronDown, Mail, Search, MessageSquareText, FilePen, ClipboardCheck } from 'lucide-react'
@@ -13,10 +14,9 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../lib/shadcn/dropdown-menu'
 import { useGetOverview } from '../hooks/backend/overview'
 import { useListCases } from '../hooks/backend/cases'
-import { useCurrentUser } from '../hooks/useCurrentUser'
 import type { CaseListResult, CaseListRow, OverviewData } from '../lib/api-types'
 import {
-  StatStrip, StatusBadge, ReviewMark, caseStatusTone, LoadingBlock, ErrorBlock, EmptyState,
+  StatStrip, StatusBadge, ReviewMark, DemoNotice, caseStatusTone, LoadingBlock, ErrorBlock, EmptyState,
   Colonnade, FilterPills, IconTile,
 } from '../components/ui-bits'
 import { CASE_STATUS_LABELS, PRIORITY_LABELS, AI_RUN_TYPE_LABELS, formatDate, formatDateTime, parseDay, relativeDays, titleize } from '../lib/domain'
@@ -51,7 +51,6 @@ type FeedFilter = 'all' | 'logged' | 'awaiting'
 
 export default function Overview() {
   const navigate = useNavigate()
-  const { user } = useCurrentUser()
   const { data, loading, error, trigger } = useGetOverview({ cachePolicy: 'stale-while-revalidate' })
   const cases = useListCases({ cachePolicy: 'stale-while-revalidate' })
   const typed = data as OverviewData | null
@@ -114,14 +113,14 @@ export default function Overview() {
         <Colonnade className="briefing-art" />
         <div className="relative">
           <p className="briefing-date">{todayLabel}</p>
-          <h1 id="overview-title" className="knight-title mt-3 text-[clamp(2rem,3.4vw,3.2rem)] leading-[1.1]">{greeting}, {user.firstName}</h1>
-          <p className="mt-3 max-w-xl text-[15px] leading-6 text-[#e1ede9]">{typed
+          <h1 id="overview-title" className="knight-title mt-3 text-[clamp(2rem,3.4vw,3.2rem)] leading-[1.1] text-slate-900">{greeting}</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-6 text-slate-700">{typed
             ? <><Link className="briefing-link" to="/approvals">{typed.kpis.pendingApprovals} pending approvals</Link> and <a className="briefing-link" href="#deadlines">{typed.deadlines.length} open deadlines</a> across active matters.</>
             : 'Loading your workspace summary…'}</p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Button asChild className="border-0 bg-[#f1e8cf] text-[#243d38] hover:bg-white"><Link to="/cases?create=1"><Plus />New case</Link></Button>
+            <Button asChild className="border-0 bg-sky-600 text-white hover:bg-sky-700"><Link to="/cases?create=1"><Plus />New case</Link></Button>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white">Quick actions <ChevronDown /></Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button variant="outline" className="border-sky-300 bg-white/80 text-slate-900 hover:bg-white hover:text-slate-900">Quick actions <ChevronDown /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {[{ label: 'Upload documents', icon: FilePlus2, to: '/documents?upload=1' },
                   { label: 'Analyze a case', icon: ScanSearch, to: '/ai-case-intelligence' },
@@ -132,6 +131,8 @@ export default function Overview() {
           </div>
         </div>
       </section>
+
+      {LIVE_DATA ? null : <DemoNotice>No real client records, communications or filings are involved.</DemoNotice>}
 
       {/* Figures */}
       {loading && !typed ? (

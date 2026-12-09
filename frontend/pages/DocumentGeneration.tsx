@@ -12,8 +12,9 @@ import { PageHeader, StatusBadge, DemoNotice, EmptyState, approvalTone } from '.
 import { useListCases } from '../hooks/backend/cases'
 import { useGenerateDraft } from '../hooks/backend/ai'
 import { useSaveDraft, useListDrafts } from '../hooks/backend/drafts'
-import type { CaseListResult, CaseListRow, DraftRow } from '../lib/api-types'
+import type { Id, CaseListResult, CaseListRow, DraftRow } from '../lib/api-types'
 import { formatDateTime } from '../lib/domain'
+import { LIVE_DATA, asId } from '../lib/live'
 
 const DOC_TYPES = ['Case Summary', 'Client Update Email', 'Evidence Checklist', 'Demand Letter Draft', 'Internal Case Review', 'Follow-up Letter']
 const TONES = ['professional', 'formal', 'plain-language', 'empathetic']
@@ -30,9 +31,10 @@ export default function DocumentGeneration() {
   const [tone, setTone] = useState('professional')
   const [template, setTemplate] = useState('Standard')
   const [instructions, setInstructions] = useState('')
-  const [draftId, setDraftId] = useState<number | null>(null)
+  const [draftId, setDraftId] = useState<Id | null>(null)
   const [content, setContent] = useState('')
   const [title, setTitle] = useState('')
+  const [gaps, setGaps] = useState<string[]>([])
 
   const loadDrafts = () => drafts.trigger({})
   useEffect(() => {
@@ -47,19 +49,21 @@ export default function DocumentGeneration() {
 
   const generateDraft = async () => {
     if (!caseId) { toast.error('Select a case'); return }
-    const res = await generate.trigger({ caseId: Number(caseId), docType, tone, template, instructions: instructions || undefined })
+    const res = await generate.trigger({ caseId: asId(caseId), docType, tone, template, instructions: instructions || undefined })
     if (res.error) { toast.error(String(res.error)); return }
-    setDraftId(Number(res.draftId))
+    setDraftId(asId(res.draftId as string))
     setContent(String(res.content))
-    setTitle(`${docType} — ${String(res.caseNumber)}`)
+    setTitle(res.title ? String(res.title) : `${docType} — ${String(res.caseNumber)}`)
+    setGaps(Array.isArray(res.gaps) ? (res.gaps as string[]) : [])
     toast.success('First draft generated — editable below')
     loadDrafts()
   }
 
   const save = async (submit: boolean) => {
     if (!content.trim()) { toast.error('Nothing to save'); return }
-    const res = await saveDraft.trigger({ draftId: draftId ?? undefined, caseId: caseId ? Number(caseId) : undefined, docType, title, content, submitForApproval: submit })
+    const res = await saveDraft.trigger({ draftId: draftId ?? undefined, caseId: caseId ? asId(caseId) : undefined, docType, title, content, submitForApproval: submit })
     if (res.error) { toast.error(String(res.error)); return }
+    if (res.draftId) setDraftId(asId(res.draftId as string))
     toast.success(submit ? 'Submitted to the Approval Center for attorney review' : 'Draft saved')
     loadDrafts()
   }
@@ -81,9 +85,15 @@ export default function DocumentGeneration() {
         title="Document Generation"
         subtitle="Generate first drafts of legal documents from permitted case data. Drafts are editable, savable, and always routed through attorney approval."
       />
-      <DemoNotice>
-        Every generated document is marked "AI-GENERATED DRAFT — REQUIRES ATTORNEY REVIEW". Nothing is ever sent or filed automatically. Generation uses the workspace's configured AI model over fictional demo data.
-      </DemoNotice>
+      {LIVE_DATA ? (
+        <DemoNotice title="Drafts stay drafts until an attorney approves them">
+          Claude drafts from the selected matter's records only and leaves a placeholder wherever a fact or signature is missing. The draft is saved to the matter as an editable draft; submitting it sends it to the Approval Center. Nothing is sent or filed. A draft usually takes one to two minutes.
+        </DemoNotice>
+      ) : (
+        <DemoNotice>
+          Every generated document is marked "AI-GENERATED DRAFT — REQUIRES ATTORNEY REVIEW". Nothing is ever sent or filed automatically. Generation uses the workspace's configured AI model over fictional demo data.
+        </DemoNotice>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
         <div className="space-y-4">
@@ -127,7 +137,7 @@ export default function DocumentGeneration() {
                 <Textarea id="genInstructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={3} placeholder="e.g. keep under one page; reference the inspection report" />
               </div>
               <Button onClick={generateDraft} disabled={generate.loading}>
-                <FilePen className="h-4 w-4" /> {generate.loading ? 'Generating…' : 'Generate first draft'}
+                <FilePen className="h-4 w-4" /> {generate.loading ? (LIVE_DATA ? 'Drafting, about 1–2 min…' : 'Generating…') : 'Generate first draft'}
               </Button>
             </CardContent>
           </Card>
@@ -136,7 +146,7 @@ export default function DocumentGeneration() {
             <CardHeader className="pb-4"><CardTitle>Recent drafts</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {draftRows.length === 0 ? <p className="text-xs text-muted-foreground">No drafts yet.</p> : draftRows.slice(0, 8).map((d) => (
-                <button key={d.id} onClick={() => { setDraftId(d.id); setCaseId(String(d.case_id)); setDocType(d.doc_type); setTitle(d.title) }} className="w-full rounded-md border border-border p-2 text-left hover:border-primary/40">
+                <button key={d.id} onClick={() => { setDraftId(d.id); setCaseId(String(d.case_id)); setDocType(d.doc_type); setTitle(d.title); setGaps([]); if (d.content !== undefined) setContent(d.content) }} className="w-full rounded-md border border-border p-2 text-left hover:border-primary/40">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-xs font-medium">{d.title}</span>
                     <StatusBadge label={d.status.replace('_', ' ')} tone={approvalTone(d.status)} className="shrink-0" />
@@ -166,6 +176,12 @@ export default function DocumentGeneration() {
                   <Button size="sm" onClick={() => save(true)} disabled={saveDraft.loading}><ShieldCheck className="h-3.5 w-3.5" /> Submit for attorney approval</Button>
                   <Button variant="outline" size="sm" onClick={download}><Download className="h-3.5 w-3.5" /> Export .txt</Button>
                 </div>
+                {gaps.length ? (
+                  <div className="rounded-md border border-warning/30 bg-warning/[0.06] px-3 py-2 text-xs leading-5 text-foreground">
+                    <div className="font-medium">Missing from the records</div>
+                    <ul className="mt-1 list-inside list-disc text-muted-foreground">{gaps.map((g, i) => <li key={i}>{g}</li>)}</ul>
+                  </div>
+                ) : null}
                 <Input value={title} onChange={(e) => setTitle(e.target.value)}  placeholder="Draft title" />
                 <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={22} className="font-display text-[15px] leading-relaxed" />
               </>

@@ -1,0 +1,9 @@
+{
+  "imports": {
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1.18.0",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.0",
+    "mammoth": "npm:mammoth@1.13.1",
+    "unpdf": "npm:unpdf@3.0.0",
+    "zod": "npm:zod@4.6.7"
+  }
+}
